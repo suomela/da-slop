@@ -1,0 +1,1475 @@
+% randomized-LOC.tex
+% Standalone source. Compile twice with pdflatex to resolve cross-references.
+\documentclass[10pt,a4paper]{article}
+\usepackage[hmargin=22mm,vmargin=22mm,headheight=14pt,headsep=6mm,footskip=11mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathpazo,microtype,booktabs,needspace}
+\usepackage{fancyhdr,xcolor,tikz}
+\definecolor{ink}{RGB}{22,68,99}
+\usepackage[colorlinks=true,linkcolor=ink,citecolor=ink,urlcolor=ink,
+  pdftitle={Locally optimal cuts in the randomized LOCAL model}]{hyperref}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{ink}Locally optimal cuts}
+\fancyhead[R]{\small\nouppercase{\leftmark}\quad\textcolor{ink}{\thepage}}
+\renewcommand{\sectionmark}[1]{\markboth{#1}{}}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt plus 1pt}
+\clubpenalty=10000
+\widowpenalty=10000
+\raggedbottom
+\newcommand{\A}{\mathrm{A}}
+\newcommand{\B}{\mathrm{B}}
+\newcommand{\T}{\mathbb T_d}
+\newcommand{\E}{\mathbb E}
+\newcommand{\pr}{\mathbb P}
+\newcommand{\timebound}{\operatorname{poly}(\log\log n)}
+\newcommand{\stephead}[1]{\par\smallskip\textbf{#1.}\enspace}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}[section]
+\newtheorem{external}{External result}
+\newtheorem{corollary}{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[lemma]{Definition}
+\newtheorem{procedure}[lemma]{Procedure}
+\AddToHook{env/lemma/before}{\needspace{7\baselineskip}}
+
+\begin{document}
+\thispagestyle{empty}
+{\LARGE\bfseries\color{ink}Locally optimal cuts in the randomized LOCAL model\par}
+\medskip
+
+All graphs are undirected and may be disconnected. Unless explicitly stated
+otherwise, graphs are simple.
+Write \(V(G)\), \(E(G)\), \(N_G(v)\), \(\deg_G(v)\) and \(\Delta(G)\) for
+the vertex set, edge set, neighbor set, degree and maximum degree. Write
+\(G[S]\) for the subgraph induced by \(S\subseteq V(G)\), and omit the subscript
+\(G\) when the graph is clear. Distances are shortest-path lengths, with distance
+\(+\infty\) between components. The distance from a vertex to a set is the
+minimum distance to a member, with minimum \(+\infty\) for the empty set.
+Write \(B_G(v,r)\) for the set of vertices at distance at most \(r\) from \(v\).
+A ball viewed as a graph is the induced subgraph on that set. The graph power
+\(G^r\) joins distinct vertices at distance at most \(r\). Girth is the length of
+the shortest cycle, or \(+\infty\) for a forest. A graph is \(d\)-regular if every
+vertex has degree \(d\).
+
+A cut assigns a sign \(x_v\in\{-1,+1\}\) to each vertex of a finite simple graph \(G\).
+An edge is \emph{cut} when its endpoints have opposite signs. A vertex \(v\) is
+\emph{happy} if at least \(b(v)=\lceil\deg(v)/2\rceil\) of its incident edges are cut.
+A cut is \emph{locally optimal} if every vertex is happy~\cite[Definition~5.1]{Potential}.
+If \(k_v\) incident edges are cut, flipping \(x_v\) changes the cut size by
+\(\deg(v)-2k_v\). Thus a cut is locally optimal exactly when no single sign
+change increases its size. A maximum cut, one maximizing the number of cut edges,
+always has this property.
+
+\section*{Results}
+
+\begin{theorem}[Lower bound in randomized online-LOCAL]\label{thm:lower}
+For every \(n\ge1250\), any randomized online-LOCAL algorithm of locality at
+most \(\lfloor\log_5(n/50)\rfloor-2\) has success probability at most \(1/2\)
+on some \(n\)-vertex graph of maximum degree exactly \(11\) and a fixed
+presentation order. In particular, success probability strictly greater than
+\(1/2\) on every such input and order requires locality \(\Omega(\log n)\).
+\end{theorem}
+The two inputs of Section~\ref{sec:lower} differ only at the leaves of a tree
+of blocks. The two root vertices must agree on one input and disagree on the
+other. Corollary~\ref{cor:other-locality-models} gives the same lower bound in
+classical LOCAL, quantum-LOCAL, bounded dependence, and the non-signaling model.
+In particular, a \(\timebound\)-round bound cannot hold for all fixed maximum
+degrees in classical LOCAL.
+
+\begin{theorem}[Maximum degree four]\label{thm:four}
+On every graph of maximum degree at most four, a randomized LOCAL algorithm finds
+a locally optimal cut in \(\timebound\) rounds with high probability.
+\end{theorem}
+Section~\ref{sec:four} uses one repair for all clusters. A cycle suffices to make the
+repair work. In a tree, two vertices of low degree or incident to cut boundary edges
+suffice, wherever they lie in the tree. There is no girth assumption.
+
+\begin{theorem}[Regular graphs of large girth]\label{thm:regular}
+For every fixed integer \(d\ge 0\) there is a constant \(g_d\) such that on every
+\(d\)-regular graph of girth greater than \(g_d\), a randomized LOCAL algorithm
+finds a locally optimal cut in \(\timebound\) rounds with high probability.
+\end{theorem}
+Section~\ref{sec:regular} uses a forward pass and a reverse pass. A growing set
+predicts where the signs can change. On the regular tree, a doubly exponential
+bound in the number of sweeps controls the probability of failing to find a
+suitable order.
+
+\section*{Model and shared tools}
+The input has \(n\ge1\) vertices with distinct \(O(\log n)\)-bit identifiers.
+Initially each vertex knows its identifier and its incident ports (distinct
+local names for its edges). We also allow knowledge of the neighbors'
+identifiers, \(n\), and the degree bound. In each synchronous round neighbors
+may exchange arbitrary messages, and local computation is unrestricted.
+Each vertex has a private tape of independent fair bits, independent across
+vertices. The guarantees hold for every assignment of identifiers and ports.
+Every vertex outputs one sign. Success means that \emph{all} vertices are happy.
+In the upper bounds, for each fixed \(c>0\) the algorithm runs for a prescribed
+number of rounds and succeeds with probability at least \(1-n^{-c}\).
+The notation \(\timebound\) denotes \(O((1+\log\log(\max\{n,3\}))^a)\) for
+some constant \(a\). Logarithms are base two unless specified otherwise.
+Round bounds may depend on the fixed degree and on \(c\).
+
+\subsection*{Coloring and independent sets}
+
+A coloring is proper if adjacent vertices receive different colors.
+Write \(\log^* n\) for the number of successive logarithms needed to
+reduce \(n\) to at most one. An independent set has no adjacent pair.
+
+\begin{external}[Linial's color reduction~\cite{Linial}]
+On a graph of fixed maximum degree bound \(D\), a proper coloring
+with polynomially many colors can be reduced to a proper coloring
+with constantly many colors in \(O(\log^* n)\) LOCAL rounds.
+\end{external}
+
+\begin{corollary}[Coloring and maximal independent sets]\label{cor:coloring}
+On a graph of fixed maximum degree bound \(D\), a proper \((D+1)\)-coloring
+and a maximal independent set can each be computed deterministically in
+\(O(\log^* n)\) LOCAL rounds.
+\end{corollary}
+
+\begin{proof}
+Apply Linial's reduction~\cite[Corollary~4.1 and Theorem~4.2]{Linial}
+with the identifiers as the initial coloring.
+Process the resulting color classes in order. For recoloring, each vertex can
+choose a new color from \(\{1,\ldots,D+1\}\) unused by its already processed
+neighbors. For the independent set, a vertex joins if no processed neighbor
+has joined. The resulting set
+is maximal under inclusion because each vertex left out has a neighbor that
+joined. Each procedure takes constantly many additional rounds.
+\end{proof}
+
+\subsection*{Distributed Lov\'asz local lemma}
+
+Consider a finite family of bad events determined by independent fair bits.
+The \emph{scope} of an event is a specified set of bits sufficient to decide
+whether it occurs. The \emph{dependency graph} has one vertex per event and
+joins events whose scopes intersect.
+
+\begin{external}[Maus--Uitto~\cite{MU}]\label{ext:lll}
+Suppose there are at most \(N\) events, the dependency graph has
+maximum degree at least two and at most a fixed \(D\), and each scope contains
+at most polynomially many bits in the dependency degree. If
+\[
+                        p(eD)^8<1,\qquad p=\max_F\pr(F),
+\]
+where \(F\) ranges over the bad events, a randomized algorithm assigns values avoiding
+all events in \(\operatorname{poly}(\log\log N)\) rounds on the dependency
+graph with probability at least \(1-1/N\).
+\end{external}
+
+This is the range-bounded Lov\'asz local lemma algorithm specialized to
+bits and to LOCAL~\cite[Theorem~1, Definition~10 and Section~2]{MU}.
+Each event is hosted at a processor, and each bit is owned by one of the
+events whose scope contains it. An event
+using a bit can obtain its value from its owner in one dependency-graph round.
+We run the algorithm with the size bound \(N=\max\{3,n^{\lceil c\rceil}\}\),
+which gives failure probability at most \(n^{-c}\) and preserves the stated
+round bound. At its cutoff every owner supplies its final values, using a
+default value for any bit still unset. The two applications specify the
+scopes, their hosts and how to simulate edges of the dependency graph.
+
+% ---------------------------------------------------------------------------
+\needspace{8\baselineskip}
+\section{The degree-11 lower-bound construction}\label{sec:lower}
+
+Write \(\sigma(U)=\sum_{u\in U}x_u\). Flipping \(v\) changes the cut size by
+\(x_v\sigma(N_G(v))\). Local optimality is equivalent to
+\(x_v\sigma(N(v))\le0\) at each vertex. Whenever the neighbor sum is nonzero,
+the sign of the vertex is forced to be opposite to the sign of that sum.
+
+\subsection{The two inputs}
+
+For an integer \(h\ge2\), build a graph by replacing the nodes of a rooted
+tree of height \(h\) with disjoint blocks of vertices. The root has depth
+zero and type \(\A_1\). Every block at depth below \(h\) has the children
+specified below, and every block at depth \(h\) is a leaf.
+The root receives a bit \(\beta\in\{0,1\}\). A block with bit \(z\) passes \(z\)
+to its unique \(\A\) child and \(1-z\) to each of its \(\B\) children.
+The bits are used only to wire the leaves. They are invisible to the algorithm.
+
+Each internal block consists of its terminals. An \(\A_m\) block has \(m\) pairs of
+terminals, where \(m\in\{1,2\}\). A \(\B\) block has two groups \(X,Y\) of four
+terminals each. Order each pair arbitrarily but consistently on both inputs. The following rules give all edges between blocks.
+\begin{itemize}
+\item To attach an \(\A\) child to a set \(U\) of parent terminals, join every
+terminal of the child to every vertex of \(U\).
+\item To attach a \(\B\) child to an ordered parent pair \((u,v)\), join all
+four terminals in \(X\) to \(u\) and all four in \(Y\) to \(v\).
+\end{itemize}
+The choices of terminal order, partitions and pairings in the internal blocks
+are fixed identically on the two inputs.
+
+\subsubsection*{Internal block \(\A_m\)}
+Join the two terminals in each pair and attach a \(\B\) child to that pair.
+Attach one \(\A_a\) child to the full terminal set. Let \(p\) denote the number
+of parent neighbors per terminal. The attachment rules give \(p\in\{0,2,4\}\).
+Choose the child width as follows.
+\[
+\begin{array}{c|ccc}
+ p & 0 & 2 & 4\\ \hline
+ a & 1 & 2 & 1\\
+ \text{terminal degree }p+1+4+2a & 7&11&11
+\end{array}
+\]
+
+\subsubsection*{Internal block \(\B\)}
+Split \(X\) into \(X_1,X_2\) and \(Y\) into \(Y_1,Y_2\), each of size two.
+Join every vertex of \(X_i\) to both vertices of \(Y_i\), for each \(i=1,2\).
+Pair the vertices of \(X_1\) bijectively with those of \(X_2\), and do the same
+in \(Y\). Attach a \(\B\) child to each of these four pairs. The pairs specify
+attachments only. Attach one \(\A_2\) child to \(X\).
+The degrees in \(X\) and \(Y\) are \(1+2+4+4=11\) and \(1+2+4=7\), respectively.
+
+\subsubsection*{Leaves}
+Keep the parent attachments and replace all other wiring by the following construction.
+Arrange the terminals on two sides according to the leaf bit.
+\begin{center}
+\begin{tabular}{@{}cll@{}}
+\toprule
+Type & Bit \(0\) & Bit \(1\)\\
+\midrule
+\(\A_m\) & One endpoint of each pair per side & All terminals on the left\\
+\(\B\) & Two terminals of each group per side & \(X\) on the left and \(Y\) on the right\\
+\bottomrule
+\end{tabular}
+\end{center}
+On each side add five filler vertices if the terminal count is even, and six if it
+is odd. Join all vertices on opposite sides, omitting terminal-to-terminal edges.
+Each side now has odd size and at most four terminals. A terminal has at most
+six filler neighbors and four parent neighbors. A filler sees the entire
+opposite side, which has at most ten vertices. Both terminal counts are even
+or both are odd. In the first case there are at most eight terminals and ten
+fillers, and in the second there are at most four terminals and twelve fillers.
+Add isolated vertices to bring each leaf block to exactly \(18\) vertices.
+
+\begin{center}
+\begin{tikzpicture}[
+  block/.style={draw=ink,rounded corners=2pt,minimum height=6mm,
+                minimum width=15mm,inner sep=2pt,font=\small},
+  same/.style={block,fill=ink!10}, other/.style={block,fill=white},
+  edge/.style={draw=ink!75,semithick}]
+  \node[same]  (r) at (0,0)       {\(\A_1,\beta\)};
+  \node[same]  (a) at (-4.65,-1)  {\(\A_1,\beta\)};
+  \node[other] (b) at (2.1,-1)    {\(\B,\bar\beta\)};
+  \node[same]  (aa) at (-5.7,-2)  {\(\A_2,\beta\)};
+  \node[other] (ab) at (-3.6,-2)  {\(\B,\bar\beta\)};
+  \node[other] (ba) at (-1.7,-2)  {\(\A_2,\bar\beta\)};
+  \draw[edge] (r)--(a) (r)--(b) (a)--(aa) (a)--(ab) (b)--(ba);
+  \foreach \i in {1,2,3,4}{
+    \node[same] (bb\i) at ({1.9*\i-1.7},-2) {\(\B,\beta\)};
+    \draw[edge] (b)--(bb\i);
+  }
+\end{tikzpicture}\par
+{\small The first three levels. Each box gives a block type and its bit,
+with \(\bar\beta=1-\beta\). Each line represents a child attachment.}
+\end{center}
+
+\begin{lemma}[Size and degree of the two inputs]\label{lem:block-size}
+The two graphs of height \(h\) have the same number of vertices, which is
+less than \(23\cdot 5^h\). Both have maximum degree at most \(11\).
+\end{lemma}
+
+\begin{proof}
+The block tree and the size of each block are independent of \(\beta\).
+Each block has at most five children and at most \(18\) vertices, so both
+graphs have the same size, at most
+\[
+                         18\sum_{j=0}^h5^j<23\cdot5^h .
+\]
+The internal degree counts give a maximum of \(11\). Each leaf vertex
+has degree at most \(10\), including its parent edges.
+\end{proof}
+
+\subsection{What the leaves force at the root}
+
+\begin{lemma}[Signs forced by the block bits]\label{lem:block-sums}
+Let \(P\) denote the whole terminal set of an \(\A_m\) block. In every locally
+optimal cut of either graph, each block satisfies the following constraints.
+\[
+\begin{array}{c|cc}
+     & z=0 & z=1\\ \hline
+ \A_m &\sigma(P)=0&|\sigma(P)|=2m\\[2pt]
+ \B   &\sigma(X)=\sigma(Y)=0&\sigma(X)=-\sigma(Y)\in\{-4,4\}
+\end{array}
+\]
+\end{lemma}
+
+\begin{proof}
+We induct from the leaves upwards, proving the \(\B\) assertion before the
+\(\A\) assertion at each depth. This order lets us use the sums of a block's
+\(\B\) siblings without assuming the assertion for its parent.
+
+\stephead{Leaves}
+The fillers on a side have an identical neighborhood of odd size, so they have
+a common sign. On either side at least five fillers outnumber the at most four
+terminals, forcing the two common signs to be opposite. A terminal sees at least
+five opposite-side fillers and at most four parent neighbors. It therefore takes
+the sign of the fillers on its own side. The table follows from the placement.
+
+\stephead{Internal \(\B\) block}
+When \(z=0\), the \(\A_2\) child contributes zero. Each \(\B\) child sends
+opposite sums \(+4,-4\) to its parent pair. These dominate the contribution
+from the one parent neighbor and the two internal neighbors. Every pair splits,
+so both groups are balanced.
+
+When \(z=1\), the \(\B\) children contribute zero. The \(\A_2\) child contributes
+a common sum \(+4\) or \(-4\) on \(X\), again dominating the other three neighbors.
+Thus \(X\) is monochromatic. Each vertex of \(Y\) sees two vertices of \(X\),
+which dominate its single parent neighbor and force the opposite sign.
+
+\stephead{Internal \(\A_m\) block with \(z=0\)}
+The \(\A\) child contributes zero. If both endpoints of some pair had sign \(s\),
+the \(\B\) child of that pair would send \(4s\) to one endpoint. Its matched
+neighbor contributes another \(s\). Even four parent neighbors cannot offset this
+sum, contradicting local optimality. Thus every pair splits.
+
+\stephead{Internal \(\A_m\) block with \(z=1\)}
+All its \(\B\) children contribute zero. Write \(u\) for the sum on the set of
+\(p\) parent neighbors common to the terminals. We show that \(u\in\{0,\pm p\}\).
+This is automatic for \(p=0,2\). For \(p=4\), the parent also has bit \(1\),
+so its \(\B\) children contribute zero by the already proved assertion at this depth.
+
+If the parent is of type \(\A\), the total contribution from outside the parent
+block is a common even number on all its terminals. If nonzero, it dominates the
+one matched neighbor and forces the parent to be monochromatic. If zero, every
+parent pair splits. In both cases the sum on the full parent block is \(0\) or
+\(\pm4\).
+
+If the parent is of type \(\B\), the two vertices in each \(X_i\) see the same
+two vertices in \(Y_i\), the same single vertex one level higher, and the same
+current \(\A_m\) block of even size. Their other contributions are zero. Their
+common neighbor sum is odd, so they have the same sign. Hence \(u=\sigma(X)\)
+is again \(0\) or \(\pm4\).
+
+The current block thus receives a common external sum \(u\pm2a\). By the width
+table its magnitude is at least two in every case. This dominates the one matched
+neighbor and forces the whole block to be monochromatic, completing the induction.
+\end{proof}
+
+% ---------------------------------------------------------------------------
+\needspace{8\baselineskip}
+\section{The lower bound in randomized online-LOCAL}\label{sec:online-lower}
+
+\begin{definition}[Randomized online-LOCAL~\cite{OnlineQuantum}]\label{def:online-local}
+An adversary fixes the input graph, its identifiers and ports, and a
+permutation of its vertices before the algorithm draws its random bits. At
+each step the adversary presents the next vertex with its radius-\(t\) input
+view, where \(t\) is the locality of the algorithm. The algorithm can use all
+the information revealed so far and keep arbitrary memory. It must commit
+the sign of the presented vertex before the next step. The algorithm may know
+\(n\) and the degree bound. Success means that the entire committed labeling
+is a locally optimal cut.
+\end{definition}
+
+For a set \(U\), its radius-\(t\) input view has \(U\) marked in the induced
+graph on \(\bigcup_{u\in U} B_G(u,t)\). We include the initial local input
+of each vertex in the view, including its identifier, its incident ports
+and, if supplied, its neighbors' identifiers.
+
+\begin{proof}[Proof of Theorem~\ref{thm:lower}]
+For \(n\ge1250\) set \(h=\lfloor\log_5(n/50)\rfloor\). Then \(h\ge2\), and the
+block construction uses fewer than \(23n/50\) vertices by
+Lemma~\ref{lem:block-size}. Pad each graph to size \(n\) with the same disjoint
+\(11\)-leaf star and isolated vertices. Both inputs \(G_0,G_1\) now have
+maximum degree exactly \(11\).
+
+Give corresponding vertices the same identifiers and give nonleaf vertices
+the same ports. Fix a common presentation order that starts with the two
+root terminals \(u,v\) in that order. Each edge in the block construction
+changes the depth by at most one. For \(t\le h-2\), every vertex in either
+revealed ball has depth at most \(t\), and its neighbors have depth at most
+\(h-1\). The first two reveals therefore agree across inputs, including the
+induced graph on their union, the boundary information and the identification
+of vertices appearing in both views.
+
+Use the same random tape in both online runs. The algorithm commits the same
+ordered pair of signs after the two identical reveals, and later reveals
+leave these signs fixed. Let \(q\) be the common probability that the signs
+agree. By Lemma~\ref{lem:block-sums}, success requires disagreement in \(G_0\)
+and agreement in \(G_1\). The respective success probabilities are at most
+\(1-q\) and \(q\), so at least one is at most \(1/2\). Both candidate inputs
+and their order were fixed before the random tape was drawn.
+\end{proof}
+
+\subsection{Consequences for other locality models}
+
+\begin{definition}[Non-signaling and bounded dependence~\cite{OnlineQuantum}]
+An outcome assigns each input a joint distribution on all vertex signs.
+It is \emph{non-signaling with locality \(t\)} if, for every set \(U\), the
+joint marginal on \(U\) is determined by its radius-\(t\) input view and
+the common parameters \(n\) and the degree bound. Matching views give
+matching marginals under the identification of their marked vertices.
+A \emph{bounded-dependent outcome with locality \(t\)} also requires the
+signs on any two vertex sets at distance greater than \(2t\) to be
+independent. The distance between sets is the minimum distance between
+their vertices.
+\end{definition}
+
+In quantum-LOCAL, each vertex can perform local quantum operations and send
+quantum messages to neighbors in synchronous rounds. The signs are obtained
+from local measurements. The variant with shared entanglement also permits
+a shared initial quantum state fixed independently of the input graph.
+A \(t\)-round algorithm in either variant gives a non-signaling outcome of
+locality \(t\). For any set of output vertices, its joint measurement uses
+only the operations in its backward light cone and the initial state reduced
+to the subsystems in that cone. In the backward calculation, the adjoint
+of a trace-preserving operation sends the identity to itself, so operations
+outside the cone leave the joint marginal unchanged. Each round extends
+the cone by at most one edge, so matching marked input views give the same
+joint outcome law~\cite[Section~1.5]{OnlineQuantum}.
+
+\begin{external}[Non-signaling simulation]\label{ext:online-simulation}
+If a labeling problem on a graph family admits a non-signaling outcome
+of locality \(t\) with a given global success guarantee, then it admits a
+randomized online-LOCAL algorithm of locality \(t\) with the same
+guarantee against every fixed presentation
+order~\cite[Theorem~5.3 in the full version]{OnlineQuantum}.
+\end{external}
+
+\needspace{9\baselineskip}
+\begin{corollary}[Classical, quantum and distributional models]\label{cor:other-locality-models}
+The finite-size locality bound of Theorem~\ref{thm:lower} also holds in
+classical randomized LOCAL, quantum-LOCAL with or without shared
+entanglement, the bounded-dependence model, and the non-signaling model.
+In each model, global success probability strictly greater than \(1/2\)
+on every input of maximum degree exactly \(11\) requires locality
+\(\Omega(\log n)\).
+\end{corollary}
+
+\begin{proof}
+Classical randomized LOCAL is a special case of quantum-LOCAL, and the
+quantum outputs satisfy non-signaling as above. Bounded-dependent outcomes
+satisfy non-signaling by definition. External Result~\ref{ext:online-simulation}
+transfers any success guarantee in these models to randomized online-LOCAL
+at the same locality, where Theorem~\ref{thm:lower} gives the bound.
+\end{proof}
+
+% ---------------------------------------------------------------------------
+\needspace{8\baselineskip}
+\section{Graphs of maximum degree four}\label{sec:four}
+
+Assume \(\Delta(G)\le4\). The partition below follows the cycle and point
+cluster construction in~\cite[Section~21.2]{Notes}. Each cluster \(C\) starts
+with a maximum cut of \(G[C]\). A cluster orientation is the choice of whether
+to reverse all signs in \(C\), which preserves every internal cut edge.
+
+\subsection{One repair for trees and cyclic clusters}
+
+A \emph{boundary edge} has exactly one endpoint in \(C\). Call \(v\in C\) an
+\emph{anchor} if \(\deg_G(v)\le2\) or if a cut boundary edge is incident to \(v\).
+
+\begin{lemma}[Boundary-preserving repair]\label{lem:anchors}
+Suppose \(\Delta(G)\le4\), \(G[C]\) is connected, and the restriction of the
+current cut to \(G[C]\) is maximum. If \(G[C]\) contains a cycle or \(C\) has at
+least two distinct anchors, changing signs only inside \(C\) can make every
+vertex of \(C\) happy while preserving every currently cut boundary edge.
+\end{lemma}
+
+\begin{proof}
+Repeatedly delete any nonanchor with at most one remaining neighbor in the cluster.
+Let \(K\) be the remaining vertex set. A cycle survives, as does a path between any
+two anchors. Thus \(K\) is connected and has at least two vertices. Every nonanchor
+in \(K\) has at least two neighbors there.
+
+The deleted vertices form trees, each attached to \(K\) by a single edge.
+Indeed, each deletion removes a leaf of the current connected graph. Reversing the
+deletion order adds one leaf at a time. Any cut on \(K\) can be extended to cut
+every tree edge and every attachment edge. Consequently the initial maximum cut
+on \(C\) cuts all these edges and restricts to a maximum cut on \(K\).
+
+Flip all deleted vertices together. They have degree at least three, and none had
+a cut boundary edge. All tree edges stay cut and all their boundary edges become
+cut. Each deleted vertex now has every incident edge cut except possibly its
+attachment edge, so it remains happy for \emph{any} subsequent choice on \(K\).
+
+Keep the anchors fixed. Among all maximum cuts of \(G[K]\) agreeing with the
+anchors, choose one cutting as many edges from \(K\) to \(V(G)\setminus K\)
+as possible. The original restriction shows that the choice is feasible.
+A vertex of degree \(m\) in \(G[K]\) has at least \(\lceil m/2\rceil\)
+internal cut edges by maximality of the cut size. As \(G[K]\) is connected
+and has at least two vertices, every anchor has at least one internal cut
+edge. An anchor with degree at most two in \(G\) is therefore happy. Every
+other anchor also has a preserved cut boundary edge, giving the two cut
+edges it needs.
+
+Every nonanchor in \(K\) has \(m\ge2\) by the deletion rule. If \(m\ge3\),
+its internal cut already supplies two cut edges. An unhappy nonanchor thus
+has \(m=2\), exactly one internal cut edge and no cut edge leaving \(K\).
+Its degree in \(G\) is at least three, so flipping it preserves the internal
+maximum and strictly increases the number of cut edges leaving \(K\).
+This contradicts the choice of the cut on \(K\). Every initially cut boundary
+edge is preserved because its endpoint in \(C\) is an anchor.
+\end{proof}
+
+\begin{center}
+\begin{tikzpicture}[
+  kept/.style={draw=ink,very thick},
+  pruned/.style={draw=black!48,densely dashed,semithick},
+  key/.style={circle,draw=ink,fill=white,inner sep=0pt,minimum size=5.5pt,thick},
+  pinned/.style={key,fill=ink,minimum size=7.5pt},
+  gone/.style={circle,draw=black!50,fill=white,inner sep=0pt,minimum size=4pt}]
+  \draw[kept] (0,0)--(4,0);
+  \draw[pruned] (1,0)--(1.5,.58)--(2.1,.58) (1.5,.58)--(.82,.84)
+                (3,0)--(3.55,.65);
+  \foreach \x in {1,2,3} \node[key] at (\x,0) {};
+  \foreach \x in {0,4} \node[pinned] at (\x,0) {};
+  \foreach \p in {(1.5,.58),(2.1,.58),(.82,.84),(3.55,.65)} \node[gone] at \p {};
+  \begin{scope}[xshift=7cm]
+    \draw[kept] (0,0)--(.55,.78)--(1.45,.78)--(2,0)--cycle (2,0)--(4,0);
+    \draw[pruned] (0,0)--(-.6,.65) (3,0)--(3.55,.65);
+    \foreach \p in {(0,0),(.55,.78),(1.45,.78),(2,0),(3,0)} \node[key] at \p {};
+    \node[pinned] at (4,0) {};
+    \foreach \p in {(-.6,.65),(3.55,.65)} \node[gone] at \p {};
+  \end{scope}
+\end{tikzpicture}\par
+{\small The retained subgraph \(G[K]\) is drawn with solid edges.
+Filled vertices are anchors. Dashed edges belong to the deleted trees or attach them to \(K\).}
+\end{center}
+
+\subsection{The partition}
+
+\begin{procedure}[Point and cycle clusters]\label{proc:clusters}
+Choose a positive integer \(R\) to be fixed below, and set \(h=2R+1\) and \(L=4h+2\).
+Take a maximal family of vertex-disjoint cycles of length at most \(L\) and let
+\(U\) be their vertex union. Then \(G[V(G)\setminus U]\) has no cycle of length
+at most \(L\). Use each chosen cycle as one seed. Add a maximal set of point seeds at
+distance greater than \(h\) from \(U\) and from one another.
+
+Assign each vertex to a nearest seed, breaking ties by a common total order
+of seed identifiers. Distance to a cycle means distance to its vertex set.
+The vertices assigned to a seed form its cluster.
+\end{procedure}
+
+\begin{lemma}[Geometry of the clusters]\label{lem:cluster-geometry}
+Every vertex is at distance at most \(h\) from its assigned seed. Every
+cluster is connected and contains its seed. A point cluster induces a tree
+and contains the radius-\(R\) ball about its seed. A cycle cluster contains
+its seed cycle.
+\end{lemma}
+
+\begin{proof}
+Every vertex within distance \(h\) of \(U\) has a cycle seed in range. Every
+other vertex has a point seed at distance at most \(h\) by maximality of the
+point seeds. Along a shortest path to the chosen seed, its distance decreases
+by one at each step. No other seed's distance decreases faster, so the same
+seed wins at every step. Each seed's assigned vertices form a connected
+cluster containing the seed.
+
+A point cluster contains the entire radius-\(R\) ball about its seed, since
+all competing seeds are at distance at least \(2R+2\) from that seed. Its
+induced subgraph is a tree. Indeed, it avoids \(U\) and contains a spanning
+tree of depth at most \(h\) by the shortest-path property. An extra edge
+would close a cycle of length at most \(2h+1\) avoiding \(U\). The connectedness
+argument already shows that a cycle cluster contains its seed cycle.
+\end{proof}
+
+A one-vertex point cluster is isolated in \(G\). A cycle cluster admits the
+repair of Lemma~\ref{lem:anchors} for every exterior assignment.
+
+\begin{lemma}[Edges between clusters]\label{lem:cluster-edges}
+A point cluster has at most \(2L\) boundary edges to any one other cluster.
+\end{lemma}
+
+\begin{proof}
+Fix a point cluster \(C\) and another cluster \(C'\).
+For two point clusters, two distinct edges
+between them, together with the unique internal tree paths between their
+endpoints on each side, would give a cycle of length at most
+\(2h+2h+2=L\) avoiding \(U\). One of the internal paths may have length zero.
+
+If \(C'\) has seed cycle \(Z\), take a shortest-path forest in \(C'\) rooted at
+the vertices of \(Z\), with one parent edge towards \(Z\) for each other
+vertex. After the roots are deleted from the forest, each remaining tree
+has diameter at most \(2h\) and avoids \(U\). At most one edge from \(C\)
+can reach each such tree by the same short-cycle argument. Each tree uses a
+distinct forest edge leaving \(Z\). Direct edges from \(C\) to \(Z\) use
+other edges leaving \(Z\). Each \(Z\)-vertex uses two of its at most four
+edges on the cycle, so there are at most \(2|Z|\le2L\) edges leaving \(Z\).
+\end{proof}
+
+\subsection{Choosing the orientations}
+
+Fix a maximum internal cut for each cluster, breaking ties by identifiers.
+Independently for each cluster, choose its orientation by a fair bit. The
+bad event at a point cluster \(C\) of size at least two is that it has fewer
+than two anchors. At each other cluster the event is identically false.
+
+\begin{lemma}[Anchor failure probability]\label{lem:anchor-probability}
+Let \(k=\lfloor 2^R/(8L)\rfloor\). For any cluster, the probability of its
+bad event is at most \((k+1)2^{-k}\).
+\end{lemma}
+
+\begin{proof}
+Consider a point cluster \(C\) of size at least two with at most one vertex of original
+degree at most two. Every other cluster avoids its bad event with certainty.
+Root the tree at the point seed. Some child subtree contains
+no such vertex. Indeed, if the root has low degree, every child subtree works.
+Otherwise the root has at least three children. Through depth \(R\), the chosen
+subtree has at least \(1+2+\cdots+2^{R-1}\) vertices, since each vertex at depth
+less than \(R\) has all its neighbors in \(C\). Hence \(|C|\ge2^R\).
+Write \(\partial C\) for the set of boundary edges of \(C\). Its size satisfies
+\[
+       |\partial C|=\sum_{v\in C}\deg_G(v)-2(|C|-1)
+                   \ \ge\ 3|C|-2-2(|C|-1)=|C|\ \ge\ 2^R.
+\]
+Here the possible low-degree vertex has degree at least one.
+
+Select one edge to each distinct neighboring cluster. By Lemma~\ref{lem:cluster-edges}
+this leaves at least \(2^R/(2L)\) edges. At most four use the same endpoint
+in \(C\), so we can retain \(k\) edges with distinct endpoints in \(C\) and
+distinct neighboring clusters.
+Conditioned on the bit of \(C\), these edges are cut independently with probability
+\(1/2\). Two cut edges among them supply two distinct anchors. Thus
+\[
+             \pr(C\text{ has fewer than two anchors})\le (k+1)2^{-k}.
+\]
+\end{proof}
+
+Let \(Q\) have one vertex per cluster and an edge whenever two clusters
+share a boundary edge.
+
+\begin{lemma}[Orientation selection on the cluster graph]\label{lem:orientations}
+For \(R=22\), the orientation bits can be assigned so that no bad event
+occurs, in \(\timebound\) rounds on \(Q\) with high probability. Each
+cluster is assumed to know its event as a function of its own bit and
+its neighbors' bits.
+\end{lemma}
+
+\begin{proof}
+At most \(4\cdot3^{j-1}\) vertices are at distance
+\(j\ge1\) from any vertex. A radius-\(h\) ball thus has at most
+\(2\cdot3^h-1\) vertices. Every cluster is covered by at most \(L\) such balls,
+so its size is at most \(2L3^h\) and \(\Delta(Q)\le B=8L3^h\).
+Each cluster event owns its bit and takes as its scope the bits of itself
+and its \(Q\)-neighbors. Two such scopes intersect exactly when the clusters
+are within distance two, so the dependency graph is \(Q^2\) and has maximum
+degree at most \(B^2\). The scope size at each event is at most one plus
+its degree in \(Q^2\).
+
+Since \(k=\Theta(2^R/R)\) and \(\log B=O(R)\), a fixed \(R\) suffices for
+\[
+                         (k+1)2^{-k}(e B^2)^8<1.
+\]
+Take \(R=22\). Then \(k=2880\), \(k+1<2^{12}\), and \(B<2^{101}\).
+Using \(e<4\) bounds the left-hand side by \(2^{12-2880+8(2+202)}<1\).
+In a component of \(Q\) with at most two clusters, the union bound gives
+failure probability at most \(2(k+1)2^{-k}<1\) under a fair independent
+assignment. The clusters can recognize these components in two rounds on
+\(Q\) and find valid assignments by enumeration. In every larger component
+\(Q^2\) has vertices of degree at least two. Apply External
+Result~\ref{ext:lll} to the remaining instances in parallel as one dependency
+graph, with the probability bound of Lemma~\ref{lem:anchor-probability}.
+Each round on \(Q^2\) takes at most two rounds on \(Q\).
+\end{proof}
+
+\subsection{LOCAL implementation}
+
+\begin{lemma}[Constructing the cluster graph]\label{lem:cluster-local}
+For fixed \(R\), the partition and the initial cuts can be computed in
+\(O(\log^* n)\) rounds on \(G\). One round on \(Q\) can be simulated in
+constantly many rounds on \(G\). Each cluster host can evaluate its event
+from the orientation bits in its scope and can perform a repair in
+constantly many rounds.
+\end{lemma}
+
+\begin{proof}
+To implement Procedure~\ref{proc:clusters}, take one candidate for
+each short simple cycle and join candidates that share a vertex. Host a cycle
+at its least-identifier vertex and name it by the lexicographically least list
+of its identifiers over the cyclic rotations and both traversal directions.
+A host can enumerate its cycles and intersecting candidates within distance
+\(2L\). The number of cycles of length at most \(L\) through one vertex is
+bounded by a constant depending on \(L\), since there are at most \(4^j\)
+walks of length \(j\) from it. Thus the conflict graph has constant degree.
+For the second computation, use the graph on eligible point seeds in which
+two candidates are adjacent if their distance in \(G\) is at most \(h\).
+This graph has constant degree by the ball size bound. Both auxiliary
+identifier lists have \(O(\log n)\) bits, and the number of auxiliary
+vertices is at most a constant times \(n\). Both maximal independent sets
+therefore take \(O(\log^* n)\) rounds by Corollary~\ref{cor:coloring}.
+
+Seed selection and tie breaking use the candidate identifiers, with a tag
+for points and cycles. Distances to seeds need only be found up to \(h\).
+Each cluster can use its least-identifier vertex as a host for \(Q\) and
+\(Q^2\). Their virtual edges span constant distances in \(G\), since clusters
+have bounded size and are connected. Messages for all virtual edges can be
+routed in parallel with no bandwidth bound. The host can gather the cluster,
+its boundary and the current exterior signs, enumerate cuts, and send each
+new sign to its vertex, all in constantly many rounds. The events can be
+evaluated from the base cuts and the orientation bits of the cluster and
+its neighbors. Fix ties in cut enumeration using the order of vertex
+identifiers.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:four}]
+Construct the partition and initial cuts by Lemma~\ref{lem:cluster-local},
+and choose the orientations by Lemma~\ref{lem:orientations}. Properly color
+\(Q\) by Corollary~\ref{cor:coloring} and process one color class at a time.
+
+A one-vertex point cluster needs no repair. Conditional on avoiding all bad
+events, every other cluster admits the repair of Lemma~\ref{lem:anchors} at
+its turn. The internal cut of a waiting cluster is still maximum. Its cycle
+or low-degree anchors persist, and every cut boundary edge survives repairs
+in earlier classes. Repairs within a class do not share an edge between
+their clusters, and later repairs preserve cut edges incident to finished
+vertices. Every vertex therefore finishes happy.
+
+If the local lemma fails, a cluster that does not meet the repair hypotheses
+can keep its signs. The coloring and repair schedule adds \(O(\log^* n)\)
+rounds to the local lemma runtime.
+\end{proof}
+
+% ---------------------------------------------------------------------------
+\needspace{8\baselineskip}
+\section{Regular graphs of large girth}\label{sec:regular}
+
+Theorem~\ref{thm:four} gives \(g_d=0\) for \(d\le4\). Here we give a direct
+argument for every \(d\ge3\), building on~\cite[Sections~5--16]{Notes}.
+Throughout this section \(b=\lceil d/2\rceil\) and \(\ell=16d\). Write
+\(\T\) for the infinite \(d\)-regular tree. Its radius-\(r\) ball has size
+\[
+                B_d(r)=1+d\sum_{j=0}^{r-1}(d-1)^j .
+\]
+
+\subsection{Predicting the repair}\label{sub:predict}
+
+Fix a reference sign assignment \(x\), and let \(H\) be the spanning graph
+whose edges are the cut edges of \(x\). Take a seed set \(S_0\) containing
+all vertices unhappy in \(x\). Procedure~\ref{proc:reference} constructs
+\(x\) and \(S_0\). Both procedures below apply on finite \(d\)-regular graphs and on
+\(\T\).
+
+\begin{procedure}[Growth from the seeds]\label{proc:growth}
+Write \(c_i(v)=|N_H(v)\setminus S_i|\). To form \(S_{i+1}\), keep \(S_i\) and
+simultaneously add the following vertices outside it.
+\begin{enumerate}
+\item Add every \(v\) with \(c_i(v)<b\).
+\item In the subgraph of \(H\) induced by vertices outside \(S_i\) with \(c_i(v)\le b\),
+add every component with at least \(\ell\) vertices.
+\end{enumerate}
+\end{procedure}
+
+\begin{procedure}[Sweeps and layers]\label{proc:sweeps}
+Fix a positive integer \(T\). Let \(C=d+1\), \(M=(1+C)T+1\), and \(W=S_M\).
+Set \(R_0=W\). In sweep \(i=0,\ldots,T-1\), obtain \(R_{i+1}\) by simultaneously
+removing from \(R_i\) every vertex with at most two neighbors in \(G[R_i]\),
+except those satisfying all three conditions
+\begin{equation}
+  v\notin S_{i+1},\qquad |N_H(v)\cap R_i|=2,\qquad c_i(v)\le b.           \label{eq:delay}
+\end{equation}
+The removed vertices \(R_i\setminus R_{i+1}\) form layer \(i\).
+\end{procedure}
+
+\begin{lemma}[Locality of growth and sweeps]\label{lem:growth-radius}
+Given \(x\) and the indicators of \(S_i\), one growth step has radius at
+most \(\ell+1\). Given \(x\), \(S_i\), \(S_{i+1}\) and \(R_i\), one sweep
+has radius at most one.
+\end{lemma}
+
+\begin{proof}
+A qualifying component has size at least \(\ell\) exactly when it contains
+a connected set of \(\ell\) vertices including the tested vertex.
+Such a set is within distance \(\ell-1\), and evaluating \(c_i\) there
+only requires immediate neighbors. The sweep condition uses only
+membership and signs at the vertex and its neighbors.
+\end{proof}
+
+\begin{lemma}[Removal along paths]\label{lem:path-removal}
+Sweep \(i\) removes all vertices of degree at most one in \(G[R_i]\).
+It also removes at least one vertex from every path of \(\ell\)
+degree-two vertices in \(G[R_i]\).
+\end{lemma}
+
+\begin{proof}
+A vertex of degree at most one in \(G[R_i]\) is always removed in sweep \(i\).
+On any path in \(G[R_i]\) of \(\ell\) degree-two vertices, at least one of
+them is removed in that sweep. Otherwise every such vertex would satisfy~%
+\eqref{eq:delay}. Both its remaining edges would lie in \(H\), so the entire
+path would qualify for the second growth rule and belong to \(S_{i+1}\).
+\end{proof}
+
+\begin{lemma}[Finishing the cut]\label{lem:finish}
+If \(R_T=\varnothing\), the reference cut and the layers produced by the
+sweeps determine a locally optimal cut using two sequential passes through
+at most \(CT\) independent groups.
+\end{lemma}
+
+\begin{proof}
+\stephead{Order of the groups}
+Fix a proper \(C\)-coloring of \(G\). Within each layer, process color
+classes in increasing order of color, so the groups are ordered by layer
+and then by color. Vertices outside \(W\) keep \(x\) and count as earlier than
+all groups. A vertex in layer \(i\) had at most two neighbors in \(R_i\), and
+its later neighbors are among those. Its own group is independent, so it
+has at least \(d-2\) earlier neighbors.
+
+\stephead{Forward pass}
+Initialize all signs to \(x\). In the forward pass, a vertex keeps its
+reference sign if that sign cuts at least \(b-1\) edges to earlier
+neighbors. Otherwise it takes the opposite sign. The tentative sign cuts
+at least \(b-1\) such edges because \(\lceil(d-2)/2\rceil=b-1\).
+
+After processing layers \(0,\ldots,i-1\) forward, the set of vertices whose
+sign differs from \(x\) lies in \(S_i\). This holds initially. For the
+inductive step, take \(v\) in layer \(i\) outside \(S_{i+1}\). The first growth
+rule gives \(c_i(v)\ge b\). If \(c_i(v)=b\), then
+\(|N_H(v)\cap R_i|\le1\) because \(v\) was removed. If \(c_i(v)\ge b+1\),
+then \(|N_H(v)\cap R_i|\le2\) by the degree bound at removal. In both cases
+\[
+                      c_i(v)-|N_H(v)\cap R_i|\ge b-1 .
+\]
+There are at least this many reference cut neighbors outside \(S_i\cup R_i\).
+They count as earlier than every group in layer \(i\) and they still agree
+with \(x\), so \(v\) keeps its reference sign. This proves the induction.
+
+\stephead{Reverse pass}
+In the reverse pass visit the groups in reverse order and flip each
+currently unhappy vertex. Its earlier neighbors still have their tentative
+signs, so a flipping vertex has exactly \(b-1\) cut edges, all to earlier
+neighbors. After flipping it has \(d-b+1\ge b\) cut edges. The flip preserves
+every cut edge to a later neighbor, so it preserves the happiness of all
+vertices of \(W\) already finalized.
+
+\stephead{Vertices outside \(W\)}
+If the current discrepancies from \(x\) lie in \(S_j\), the first growth
+rule ensures that every vertex outside \(S_{j+1}\) agrees with \(x\) and
+has at least \(b\) reference cut neighbors outside \(S_j\). Such a vertex
+is happy. Thus processing one reverse
+group puts all discrepancies in \(S_{j+1}\). After the forward pass and at
+most \(CT\) reverse groups, all discrepancies lie in \(S_{T+CT}=S_{M-1}\).
+Applying the same observation once more shows that all vertices outside
+\(W=S_M\) are happy in the final cut.
+\end{proof}
+
+\subsection{Local statistics on the regular tree}
+
+Work on \(\T\) with independent, identically distributed tapes at its
+vertices. Fix a root \(o\) for measuring probabilities. The constructions
+use neither a chosen root nor vertex identifiers.
+
+\begin{definition}[Local sets and densities]\label{def:local-sets}
+For a random set \(S\)
+whose distribution is invariant under all tree automorphisms, let
+\[
+ s=\pr(o\in S),\qquad
+ e(S)=\tfrac12\E[\mathbf1_{\{o\in S\}}|N_{\T}(o)\cap S|],\qquad
+ e_H(S)=\tfrac12\E[\mathbf1_{\{o\in S\}}|N_H(o)\cap S|].
+\]
+These are the vertex density, the induced edge density per vertex, and
+the induced cut-edge density per vertex. A \emph{local set} is obtained by
+testing membership at every vertex with the same rule on its labeled ball
+of some finite radius. The decision must be invariant under rooted
+isomorphisms of the labeled balls. The labels are the independent vertex
+tapes. A \emph{limit of local sets} is formed on the same tapes, with the
+membership indicators converging in probability on every finite vertex set.
+\end{definition}
+
+\begin{lemma}[Closure under limits]\label{lem:local-limits}
+A limit in probability on every finite vertex set of limits of local
+sets is itself a limit of local sets.
+\end{lemma}
+
+\begin{proof}
+Given limits \(S^{(j)}\) converging to \(S\),
+choose a local approximation to \(S^{(j)}\) with probability of a membership
+error at \(o\) at most \(1/j\). By invariance the same bound holds at each
+vertex. The union bound on any finite set, together with convergence of
+\(S^{(j)}\) to \(S\), yields a sequence of local sets converging to \(S\).
+\end{proof}
+
+\begin{lemma}[Mass transport on the regular tree]\label{lem:mass-transport}
+If a nonnegative amount \(f(u,v)\)
+sent from \(u\) to \(v\) has an automorphism-invariant joint distribution
+over all ordered pairs, then
+\(\E\sum_v f(o,v)=\E\sum_v f(v,o)\).
+\end{lemma}
+
+\begin{proof}
+Reversing the path from \(o\) to \(v\) and matching the isomorphic branches
+off that path gives an automorphism interchanging \(o\) and \(v\).
+Invariance gives equality of the expectations term by term.
+\end{proof}
+
+Give each of \(N\) labeled vertices \(d\) distinguishable half-edges and
+pair all \(dN\) half-edges uniformly at random, for \(N\) with \(dN\) even.
+Put an edge between the vertices of each pair. The resulting multigraph,
+called the configuration model, counts loops and parallel edges with
+multiplicity. Equip the vertices with independent tapes, independent of
+the pairing and distributed as on \(\T\).
+
+\begin{lemma}[Local convergence of the configuration model]\label{lem:configuration}
+For any bounded statistic given by a fixed labeled-ball rule on \(\T\),
+its empirical average in the configuration model converges in probability
+to its mean on \(\T\) as \(N\to\infty\). On other balls extend the rule
+arbitrarily with bounded outputs.
+\end{lemma}
+
+\begin{proof}
+Fix a radius \(r'\). Expose the pairings seen by a breadth-first exploration
+from one uniform vertex, including pairings at the boundary as needed to
+see edges within the ball. The number of exposed pairs is bounded in
+terms of \(d,r'\). At each exposure the probability of hitting a half-edge
+at a vertex already seen is \(O_{d,r'}(1/N)\), since the partner is uniform
+among the still unpaired half-edges. Thus the induced radius-\(r'\) ball is
+the corresponding tree ball except with probability \(O_{d,r'}(1/N)\).
+Exploring from two independently chosen uniform vertices also gives
+disjoint tree balls with probability \(1-O_{d,r'}(1/N)\), by including
+intersections between the two explorations and coincident roots in the
+failure count.
+
+The empirical average has mean tending to the tree mean. Its second moment is the
+expected product at two independently sampled uniform vertices. On the
+event of disjoint tree balls, this product has expectation equal to the
+square of the tree mean, since the labels on the balls are independent.
+Thus the empirical average converges in probability to the tree mean.
+This applies to membership and to half the number of incident edges
+with both ends in a local set. The edge statistic may require one more
+round of radius than the membership rule.
+\end{proof}
+
+\begin{lemma}[Density of sparse local sets]\label{lem:density}
+For every \(d\ge3\) and \(\alpha>0\) there is an \(\eta>0\) such that
+every local set \(S\) on \(\T\), and every limit of such sets, satisfies
+\begin{equation}
+                s\le\eta\quad\Longrightarrow\quad e(S)\le(1+\alpha)s.       \label{eq:density}
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Fix \(\eta<1/4\), to be decreased below. For an integer \(m'\) with
+\(1\le m'\le2\eta N\), set \(a=\lceil(1+\alpha)m'\rceil\).
+If \(2a>dm'\), an \(m'\)-vertex set cannot span \(a\) edges. Otherwise
+such a set would contain \(a\) pairs among its \(dm'\) half-edges.
+The probability that any such set exists is at most
+\[
+ \binom{N}{m'}\binom{dm'}{2a}(2a-1)!!\,\left(\frac{2}{dN}\right)^a
+ \le \left[C'_d(m'/N)^\alpha\right]^{m'} .
+\]
+Here \((2a-1)!!\) is the number of pairings of \(2a\) specified half-edges.
+Since \(2a\le dm'\le2d\eta N\), each successive prescribed pair has conditional
+probability at most \(2/(dN)\). Using \(\binom nk\le(en/k)^k\) and
+\((2a-1)!!\le(2a)^a\), the product is at most
+\((eN/m')^{m'}(e^2dm'^2/(aN))^a\). The bounds
+\((1+\alpha)m'\le a\le dm'/2\) give the displayed inequality, for example
+with \(C'_d=e(e^2d)^{d/2}\).
+
+Choose \(\eta\) so \(C'_d(2\eta)^\alpha<1/2\). Given a local set \(S\) of
+density \(0<s<2\eta\) on the tree, apply its rule in the pairing model
+to obtain a finite set \(S^{(N)}\). On balls where the rule has no tree
+input, declare the vertex outside the set. With probability tending to
+one, \(sN/2\le|S^{(N)}|\le2\eta N\) by local convergence. The sum of the
+displayed probability bound over \(sN/2\le m'\le2\eta N\) tends to zero.
+Therefore, with probability tending to one,
+\[
+        \frac{|E(G[S^{(N)}])|}{N}
+        \le (1+\alpha)\frac{|S^{(N)}|}{N}
+\]
+in the random multigraph \(G\). The vertex and edge statistics converge
+to \(s\) and \(e(S)\), giving \(e(S)\le(1+\alpha)s\). For a limit of local
+sets with \(s\le\eta\), the approximating sets eventually have density
+less than \(2\eta\) and their edge densities converge by convergence
+of the two-endpoint membership probabilities. The case \(s=0\) also
+follows directly from \(e(S)\le ds/2\).
+\end{proof}
+
+\subsection{Preparing a sparse seed set}\label{sub:sparse}
+
+\begin{procedure}[Reference cut and seeds]\label{proc:reference}
+Start with independent fair signs. A vertex is \emph{tight} if exactly \(b\)
+incident edges are cut. A vertex is an \emph{eligible center} if it is
+unhappy or if it is tight and has at least two tight neighbors along cut
+edges. An unhappy center proposes flipping its own sign. A tight eligible
+center proposes flipping its sign and those of all its tight cut neighbors.
+
+In each preparation step draw a fresh fair coin at every vertex. Carry
+out the proposed move at an eligible center if its coin is heads and all
+other coins in its radius-three ball are tails. After \(P\) steps, freeze
+the signs as \(x\). Include every still eligible center and its neighbors
+in \(S_0\). Independently mark each vertex with probability
+\(\delta=2^{-m}\), using \(m\) fresh bits for a positive integer \(m\).
+Include all marked vertices in \(S_0\).
+\end{procedure}
+
+\begin{lemma}[Seed properties and preparation radius]\label{lem:reference}
+On \(\T\), the preparation makes every nonseed happy and the graph of cut
+edges between tight nonseeds has degree at most one. The seed density
+\(\sigma=\pr(o\in S_0)\) can be made arbitrarily small by choosing \(P\) and
+\(m\). The reference sign and seed indicator at a vertex depend on the
+labeled ball of radius \(\rho=4P+3\), with \(1+P+m\) random bits per vertex.
+\end{lemma}
+
+\begin{proof}
+\stephead{Gain from one move}
+Flipping an unhappy center gains at least one cut edge. For a tight eligible
+center write \(q\ge2\) for its number of tight cut neighbors.
+Flipping one tight vertex alone changes the cut size by \(d-2b\ge-1\).
+In the sum of the \(q+1\) individual gains, each cut edge between the
+center and a flipped neighbor contributes \(-2\). The joint move leaves
+these edges cut, and there are no edges between the flipped neighbors in
+the tree. The joint gain is therefore at least \(-(q+1)+2q=q-1\ge1\).
+
+\stephead{Gain per step}
+Selected centers are at mutual distance at least four. Each move flips only
+vertices within distance one of its center, so the sets of flipped vertices
+are disjoint and have no edges between them. Given the current signs, each
+eligible center acts with probability \(2^{-K}\), where \(K=B_d(3)\).
+
+Let \(a_j\) be the probability that \(o\) is eligible before step \(j\),
+and let \(\Phi_j\) be half the expected number of cut edges incident to
+\(o\) at that time. In Lemma~\ref{lem:mass-transport}, let each acting center
+send half the gain or loss of each edge it changes to each endpoint,
+treating gains and losses separately. The net mass sent by a center is
+its cut gain, and the net mass received at \(o\) is half the change in
+its incident cut count. Thus
+\(\Phi_{j+1}-\Phi_j\ge2^{-K}a_j\). Since \(0\le\Phi_j\le d/2\),
+\(\sum_{j\ge0}a_j<\infty\), and hence \(a_j\to0\).
+
+\stephead{Density and radius of the seeds}
+Eligibility uses only the prepared signs, and each seed indicator uses
+only its own mark. By the union bound \(\sigma=\pr(o\in S_0)\le(d+1)a_P+\delta\).
+We can make \(\sigma\) arbitrarily small. Every nonseed is happy in \(x\),
+and the subgraph of \(H\) induced by tight nonseeds has degree at most one.
+
+An eligible center needs the current signs within distance two to
+determine its move. A vertex's next sign is determined by the current
+signs and fresh coins within distance four, since the decision for any
+center within distance one reads a radius-three coin ball. Therefore \(x_v\)
+is determined within radius \(4P\). The seed indicator at \(v\) needs to
+check eligibility at \(v\) and its neighbors, as well as its own mark.
+Both \(x_v\) and the seed indicator are thus functions of the labeled
+radius-\(\rho\) ball with \(\rho=4P+3\). The random data comprise
+\(1+P+m\) bits per vertex. In the deterministic view of these computations,
+the tapes give the initial signs, preparation coins, and marks.
+\end{proof}
+
+\subsection{Bounding the growth}
+
+Write \(s_i=\pr(o\in S_i)\), and let \(y_i\) be the probability that \(o\)
+belongs to \(S_i\setminus S_0\) and has more than \(b\) edges in \(H\).
+
+\begin{lemma}[Cut edges charged to growth]\label{lem:growth-charge}
+For every \(i\ge0\),
+\begin{equation}
+ (1-1/\ell)s_i+y_i-\sigma
+       \ \le\ e_H(S_i)\ \le\ s_i/2+d(y_i+\sigma).                      \label{eq:charge}
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+\stephead{Finite graph count}
+First consider a finite graph with maximum degree at most \(d\), the same
+threshold \(b\), and the two seed properties from
+Lemma~\ref{lem:reference} (nonseed happiness and degree at most one
+among tight nonseeds along cut edges). Charge each vertex added
+from \(S_j\) to \(S_{j+1}\) the amount \(\deg_H(v)-b+1\). Its edges to \(S_j\)
+pay all but at most one unit because \(c_j(v)\le b\). They pay the entire
+charge if \(c_j(v)<b\). In a component of \(H[S_{j+1}\setminus S_j]\) with
+\(a\) vertices there are at least \(a-1\) edges. If \(a<\ell\), all its
+vertices entered by the first rule, since the second rule adds its entire
+qualifying component. If \(a\ge\ell\), counting the internal edges leaves
+an aggregate deficit at most \(1\le a/\ell\). An edge counted in this
+argument is counted only in the step in which its last endpoint enters.
+The charge is at least one per added vertex and at least two per added
+vertex of cut degree greater than \(b\). Consequently
+\[
+ |E(H[S_i])|
+ \ \ge\ (1-1/\ell)|S_i\setminus S_0|
+          +|\{v\in S_i\setminus S_0:\deg_H(v)>b\}|.
+\]
+The upper bound follows because edges between tight nonseeds form a matching.
+Every other edge has an endpoint in \(S_0\) or among the vertices in
+\(S_i\setminus S_0\) of cut degree greater than \(b\). Each such endpoint
+is incident to at most \(d\) edges.
+
+\stephead{Passage to tree densities}
+Erase loops and merge parallel edges in this random graph. On the resulting
+simple graph run the reference preparation and growth with the threshold
+\(b\) kept fixed and every vertex of degree less than \(d\) additionally
+seeded. Every nonseed is happy at threshold \(b\), since all unhappy
+vertices are eligible centers and are seeded. The matching property follows
+from eligibility of tight vertices exactly as on \(\T\). Hence the finite
+count applies. For each fixed \(i\), all the
+counted quantities divided by \(N\) are averages of bounded local
+statistics. On a sufficiently large tree neighborhood of the pairing,
+the simplification and extra seeds have no effect on these statistics
+at its root. They converge in probability to the tree quantities
+\(\sigma,s_i,y_i,e_H(S_i)\) by Lemma~\ref{lem:configuration}. The finite
+lower bound after dividing by \(N\) gives \((1-1/\ell)(s_i-\sigma)+y_i\).
+The upper bound gives \(s_i/2+d(y_i+\sigma)\), since the matching
+accounts for at most half the vertices. Using
+\(-(1-1/\ell)\sigma\ge-\sigma\) yields~\eqref{eq:charge}.
+\end{proof}
+
+\begin{lemma}[The growth limit is sparse]\label{lem:sparse-growth}
+Take \(\alpha=1/(8d\ell)\) and \(\eta\) from Lemma~\ref{lem:density}, and
+let \(K=B_d(3)\). If \(P,m\) are chosen so that \(10dK\sigma<\eta\), then
+\(s_i\le10d\sigma\) at every stage and
+\begin{equation}
+                   \pr(o\in S_\infty)\le 10d\sigma<\eta,\qquad
+                   S_\infty=\bigcup_{i\ge0}S_i.                         \label{eq:union}
+\end{equation}
+Such a choice exists by Lemma~\ref{lem:reference}.
+\end{lemma}
+
+\begin{proof}
+When \(s_i\le\eta\), we have \(e_H(S_i)\le e(S_i)\le(1+\alpha)s_i\).
+With~\eqref{eq:charge} this gives \(y_i\le(\alpha+1/\ell)s_i+\sigma\).
+Substituting in~\eqref{eq:charge} yields
+\[
+  \bigl(\tfrac12-1/\ell-d(\alpha+1/\ell)\bigr)s_i\le(2d+1)\sigma,
+  \qquad s_i\le 10d\sigma.
+\]
+Here the coefficient on the left exceeds \(1/4\) and \(4(2d+1)\le10d\).
+Every new vertex lies within distance three of \(S_i\). A first-rule
+addition has a cut neighbor in \(S_i\), since it had at least \(b\)
+reference cut neighbors. For a second-rule addition, take three vertices
+connected by cut edges in the qualifying component, including the added
+vertex. At least one has a cut neighbor in \(S_i\). Otherwise all three
+have cut degree \(c_i\le b\) and, being nonseeds, are tight, contradicting
+the matching property. The union bound gives \(s_{i+1}\le K s_i\).
+Starting with \(s_0=\sigma\),
+the estimate \(s_i\le 10d\sigma\) then holds at every step because it
+implies \(s_{i+1}<\eta\).
+Continuity of probability for increasing sets gives~\eqref{eq:union}.
+\end{proof}
+
+\subsection{Witnesses for survival}
+
+\begin{definition}[Witness]\label{def:witness}
+For any vertex set \(S\), a witness of height \(t\) in \(S\) is an embedding
+of a rooted complete binary tree with all leaves at depth \(t\) into \(\T[S]\),
+with each edge replaced by a path of length between 1 and \(\ell\).
+Each such path meets the others only at shared endpoints of the binary tree.
+Height zero consists of a single vertex of \(S\). An infinite witness uses the
+infinite rooted binary tree with the same path rules.
+\end{definition}
+
+In the sweep process on \(\T\), call a vertex in the remaining forest a
+\emph{branch vertex} if its remaining degree is at least three. Group the
+sweeps into phases of \(\ell+1\) sweeps.
+
+\begin{lemma}[Survival forces a finite witness]\label{lem:phase-witness}
+A branch vertex after \(t\) phases roots a height-\(t\) witness in \(W\)
+avoiding any one prescribed incident direction. Any vertex surviving
+\(t+1\) phases is within distance \(\ell\) of the root of a height-\(t\)
+witness in \(W\subseteq S_\infty\).
+\end{lemma}
+
+\begin{proof}
+\stephead{One phase}
+At phase end, every surviving
+vertex was a branch vertex at phase start or lay on a path of length at
+most \(\ell\) between two phase-start branch vertices. To see this,
+remove the phase-start branch vertices from the forest for the purpose
+of analyzing its paths. The components left are paths, possibly infinite
+or singletons. In a path of at least \(\ell\) vertices, every interval
+with \(\ell\) vertices loses a vertex in the first sweep. An interval
+containing a vertex of remaining degree at most one loses that vertex,
+and intervals of degree-two vertices satisfy Lemma~\ref{lem:path-removal}.
+Each surviving segment of such a path has
+at most \(\ell-1\) vertices and an end adjacent to a removed vertex.
+Its exposed end now has remaining degree at most one, so the segment
+disappears within the next \(\ell-1\) sweeps. A path of fewer than \(\ell\) vertices
+also disappears if it has fewer than two attachments to branch vertices,
+because deletion advances from a free end. The only other paths have at
+most \(\ell-1\) internal vertices between two phase-start branches.
+
+From a phase-end branch vertex, follow any incident edge still present.
+The starting vertex was a branch at phase start, since degrees can only
+decrease. Either the edge directly reaches another phase-start branch or
+it enters one of the short paths just described, reaching its opposite
+phase-start branch within \(\ell\) edges along the phase-start forest.
+
+\stephead{Successive phases}
+By induction on \(t\), a branch vertex after \(t\) phases roots a height-\(t\)
+witness in \(W\) avoiding any one prescribed incident direction. For \(t=0\)
+the vertex itself is a witness. For \(t\ge1\), choose two remaining incident
+edges other than the prescribed one and use the preceding conclusion to
+reach two branch vertices from the previous phase. At each of them, use
+the inductive witness excluding the edge back along the connecting path.
+In a tree these two witnesses and their connecting paths intersect only at
+the required endpoints. Applying the phase-end claim once more, a survivor
+after \(t+1\) phases is within distance \(\ell\) of a height-\(t\) witness
+in \(W\subseteq S_\infty\).
+\end{proof}
+
+\begin{lemma}[Absence of infinite witnesses]\label{lem:no-infinite-witness}
+For \(P,m\) as in Lemma~\ref{lem:sparse-growth}, almost surely \(S_\infty\)
+contains no infinite witness.
+\end{lemma}
+
+\begin{proof}
+\stephead{Local approximation}
+Let \(I\) be the union of the vertex sets of the infinite witnesses in
+\(S_\infty\). To see that \(I\) is a limit of local sets, fix a root
+distance bound \(a\) and a height \(t\ge a+1\). Test whether the vertex
+lies in any height-\(t\) witness in \(S_i\) with root within distance
+\(a\). This test is local and, as \(i\) increases, it converges to the
+test using \(S_\infty\). For fixed \(a\), truncating any witness through
+the tested vertex to a height at least \(a+1\) still contains that
+vertex, because the path from the root to it has length at most \(a\).
+If the test succeeds for arbitrarily large heights, some root in the
+finite ball works for arbitrarily large heights. There are finitely many
+embeddings at each fixed height for that root. Choosing at each height
+an extension that has arbitrarily tall descendants gives a nested
+sequence whose union is an infinite witness through the tested vertex.
+The tests with \(S_\infty\) therefore converge as \(t\) increases to the
+infinite-witness test with the same root bound. Increasing \(a\) covers
+every possible root, so \(I\) is a limit of local sets by
+Lemma~\ref{lem:local-limits}.
+
+\stephead{Density of the union}
+Each vertex of \(I\) has degree at least two in \(\T[I]\) and is within
+distance \(\ell\) there of a vertex of degree at least three. In a single
+witness this follows from the path length bound and the parent and two
+children of each nonroot binary vertex. The witness root is within
+\(\ell\) of one of its children. Let each degree-two vertex in \(\T[I]\)
+send one unit of mass to its nearest vertices of degree at least three,
+splitting the unit equally at ties. A recipient receives at most
+\(d\ell\) units. Along each incident direction, all interior vertices on
+a contributing shortest path have degree two, and the path length is
+at most \(\ell\). Write \(s=\pr(o\in I)\) and let \(s_3\) be the density
+of vertices of degree at least three in \(\T[I]\).
+Lemma~\ref{lem:mass-transport} gives
+\(s-s_3\le d\ell s_3\). Consequently
+\[
+           e(I)\ge s+\frac{s_3}{2}
+           \ge\left(1+\frac{1}{2(1+d\ell)}\right)s.
+\]
+Since \(I\subseteq S_\infty\), equation~\eqref{eq:union} gives \(s\le\eta\).
+The lower bound exceeds \((1+\alpha)s\) when \(s>0\), so
+Lemma~\ref{lem:density} forces \(s=0\). The tree is countable, so
+almost surely \(I\) is empty.
+
+\end{proof}
+
+\subsection{One-sided growth and the probability of survival}
+
+\begin{definition}[One-sided growth]\label{def:one-sided}
+For an oriented edge \(uv\) of \(\T\), let \(F_{u,v}\) be the vertex set
+of the component containing \(v\) after deleting the edge. Run the same
+growth rules in \(\T[F_{u,v}]\), starting from \(S_0\cap F_{u,v}\) and
+using \(H[F_{u,v}]\). Neighbors outside \(F_{u,v}\) are ignored in the
+counts \(c_i\), as if the parent \(u\) were permanently included.
+Write \(L(F)\) for the limit of the growth on such a side \(F\), and
+write \(L(V(\T))=S_\infty\). All these processes use the reference signs
+and seeds of the original tree.
+
+\end{definition}
+
+\begin{lemma}[Comparing growth limits]\label{lem:side-comparison}
+If \(F'\subseteq F\) with \(F'\) a side and \(F\) a side or the full
+tree, then \(L(F)\cap F'\subseteq L(F')\). If the parent \(u\) belongs
+to \(S_0\), then \(L(F_{u,v})\subseteq S_\infty\).
+\end{lemma}
+
+\begin{proof}
+\stephead{Restriction to a smaller side}
+A limit is closed under
+both rules since a valid addition has finite evidence and the membership
+of a finite set stabilizes. Induct on the growth stages in \(F\), comparing
+them with \(L(F')\). The inclusion holds for the seed sets. For a first-rule
+addition in \(F'\), the exterior cut-neighbor count in \(F'\) with
+\(L(F')\) included is at most the old count in \(F\), by the induction
+hypothesis. Thus the new limit includes that vertex. For a second-rule
+addition at a vertex still outside \(L(F')\), let \(A\) be a qualifying
+connected set of \(\ell\) vertices in the old step containing that vertex.
+If all of \(A\) lies in \(F'\setminus L(F')\), it still qualifies by the same count
+comparison. Otherwise, follow a path in \(H[A]\) from the tested vertex
+to \(L(F')\) or out of \(F'\), whichever it reaches first. Every vertex
+of this path in \(F'\) had at most \(b\) exterior cut neighbors in the
+old step. The last vertex in \(F'\setminus L(F')\) before the path
+reaches \(L(F')\) or leaves \(F'\) has lost one such neighbor, so closure
+under the first rule adds it. Propagating back along the path gives
+inclusion of the tested vertex.
+
+\stephead{A seeded parent}
+Suppose \(u\in S_0\).
+Induct on the one-sided stages. Since \(u\) is included in \(S_\infty\)
+and, by induction, so is the current one-sided set, the exterior cut-neighbor
+count at each vertex of \(F_{u,v}\) using \(S_\infty\) is at most its count
+in the one-sided stage.
+The first rule carries over. For each second-rule addition the qualifying
+set \(A\) is inside \(F_{u,v}\). It either still qualifies in full or
+inclusion propagates from its intersection with \(S_\infty\) using the
+same first-rule argument.
+
+\end{proof}
+Let \(q_t\) be the probability that \(v\) roots a height-\(t\) witness in
+\(L(F_{u,v})\). By tree symmetry this is the same for every oriented edge.
+Let \(p_t\) be the probability that a fixed vertex roots a height-\(t\)
+witness in \(S_\infty\).
+
+\begin{lemma}[One-sided witness bound]\label{lem:witness-tail}
+Fix \(P,m\) as in Lemma~\ref{lem:sparse-growth}. Set \(J=\rho+2\) and
+\(A=B_d(J\ell)^2\). There is an integer \(t_0\ge0\) such that, for
+all \(t\ge t_0\),
+\[
+                      q_t\le A^{-1}2^{-2^{\lfloor(t-t_0)/J\rfloor}} .
+\]
+\end{lemma}
+
+\begin{proof}
+\stephead{Convergence to zero}
+By truncation, the full-tree witness events decrease in
+\(t\), and by finite branching their intersection gives an infinite
+witness at that vertex. Thus \(p_t\to0\) by Lemma~\ref{lem:no-infinite-witness}.
+The mark at \(u\) is
+independent of the one-sided computation. Reference signs and eligibility
+can use preparation bits outside the side, and the computation uses
+marks only at vertices of its side. A mark at \(u\)
+places \(u\) in \(S_0\), so Lemma~\ref{lem:side-comparison} gives
+\(\delta q_t\le p_t\). In particular \(q_t\to0\).
+
+\stephead{Independent descendant events}
+In any height-\((t+J)\) witness in \(L(F_{u,v})\)
+rooted at \(v\), choose two descendants at binary depth \(J\) in distinct
+first branches. Each descendant \(w\) has distance between \(J\) and
+\(J\ell\) from \(v\). Orient the last edge of the path from \(v\) to \(w\)
+toward \(w\), and take its side. The height-\(t\) witness below \(w\)
+lies in that side and is in its growth limit by Lemma~\ref{lem:side-comparison}.
+For any fixed pair of candidate descendants at
+these distances and in distinct first branches, their sides have mutual
+distance at least \(2J\). Thus the sets of vertices within distance
+\(\rho\) of the respective sides are disjoint. The two one-sided computations
+depend only on the tapes in these respective sets, since the reference and
+seed data have radius at most \(\rho\). Hence their two witness events are
+independent, each with probability \(q_t\). There are at most
+\(A=B_d(J\ell)^2\) ordered candidate pairs, giving
+\[
+                             q_{t+J}\le A q_t^2 .
+\]
+\stephead{Iteration}
+Choose \(t_0\) with \(Aq_{t_0}\le1/2\). Iterating the inequality gives
+\(A q_{t_0+kJ}\le2^{-2^k}\) for \(k\ge0\). The probabilities \(q_t\)
+are nonincreasing by truncation, which gives the claimed inequality.
+\end{proof}
+
+\begin{lemma}[Survival probability on the tree]\label{lem:survival}
+For any \(t\ge0\), use \(T=(\ell+1)(t+1)\) sweeps. Then
+\begin{equation}
+                         \pr(o\in R_T)\le B_d(\ell)d q_t.
+   \label{eq:survival}
+\end{equation}
+For the seed parameters in Lemma~\ref{lem:sparse-growth},
+Lemma~\ref{lem:witness-tail} bounds this probability doubly exponentially
+in \(t\).
+\end{lemma}
+
+\begin{proof}
+A witness at any vertex uses at most two directions at its root.
+Since \(d\ge3\), it lies in a side formed by deleting an unused incident
+edge, and hence is also present in that one-sided limit by
+Lemma~\ref{lem:side-comparison}. The union bound over the \(d\) incident
+edges gives \(p_t\le d q_t\). If \(o\) survives, Lemma~\ref{lem:phase-witness}
+gives a witness rooted in \(B_{\T}(o,\ell)\). Taking a union bound over
+that ball yields~\eqref{eq:survival}.
+\end{proof}
+
+\subsection{Transfer to finite graphs}
+
+For a triple \((P,m,t)\) with \(P,t\ge0\), \(m\ge1\), let
+\(T=(\ell+1)(t+1)\), \(M=(1+C)T+1\) and \(\rho=4P+3\). Use
+the event \(v\in R_T\) as the bad event at each vertex \(v\).
+Define the test radius \(r\), the dependency degree \(D\), and the tree
+survival probability \(p\) by
+\[
+  r=\max\{\rho+M(\ell+1)+T,\ 1+P+m\},\qquad
+  D=B_d(2r)-1,\qquad p=\pr_{\T}(o\in R_T).
+\]
+
+\begin{lemma}[Survival tests at large girth]\label{lem:local-test}
+In a \(d\)-regular graph of girth greater than \(4r+4\), the test at each
+vertex depends only on the topology and tapes in its radius-\(r\) ball
+and has probability \(p\). Taking all bits in that ball as its scope
+gives dependency graph \(G^{2r}\) of degree \(D\), with at most
+\((D+1)^2\) bits per scope.
+\end{lemma}
+
+\begin{proof}
+The reference and seed data require radius \(\rho\) by
+Lemma~\ref{lem:reference}. Lemma~\ref{lem:growth-radius} adds at most
+\(\ell+1\) to the required radius per growth step and at most one per
+sweep once the growth sets and reference signs are available. This
+gives the claimed radius. The test uses neither identifiers nor ports.
+
+At the stated girth, every induced radius-\(2r\) ball is a tree.
+An edge beyond a breadth-first tree would
+give a cycle of length at most \(4r+1\). All vertices at distance less
+than \(2r\) have their full degree within the ball, so the ball is
+isomorphic as a rooted graph to the corresponding ball of \(\T\).
+In particular the test at each vertex has exactly the tree probability
+\(p\) under independent fair bits.
+
+Take the event's scope to be all \(1+P+m\) bits at each vertex of its
+radius-\(r\) ball. The event at each vertex owns its own bits. Two balls
+intersect exactly when their centers have distance at most \(2r\), so
+the dependency graph is \(G^{2r}\) with degree \(D\ge2\).
+Since \(1+P+m\le r\le B_d(r)\), the scope size is at most
+\(B_d(r)^2\le(D+1)^2\).
+\end{proof}
+
+\begin{lemma}[Computable choice of parameters]\label{lem:parameter-choice}
+For each fixed \(d\ge3\), a triple \((P,m,t)\) with \(p(3D)^8<1\) can be
+computed from \(d\) alone.
+\end{lemma}
+
+\begin{proof}
+Fix \(P,m\) as in Lemma~\ref{lem:sparse-growth}. By Lemma~\ref{lem:survival},
+the tree survival probability is bounded doubly exponentially in \(t\),
+while \(D=B_d(2r)-1\) is at most exponential in \(t\). Hence some \(t\)
+satisfies \(p(3D)^8<1\).
+
+Enumerate the triples in order of increasing sum. For each triple,
+compute \(r,D\) and the rational tree probability \(p\) by enumerating
+the fair-bit assignments in the finite test ball. The existence argument
+ensures that this search accepts a triple.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:regular} for \(d\ge3\)]
+Choose the parameters by Lemma~\ref{lem:parameter-choice} and set
+\(g_d=4r+4\). By Lemma~\ref{lem:local-test}, the tests satisfy the scope
+and degree bounds of External Result~\ref{ext:lll}, and
+\(p(eD)^8\le p(3D)^8<1\). A round on \(G^{2r}\) takes at most \(2r\) rounds
+of exchanging messages along paths in \(G\). All scopes and event tests
+can be computed by gathering constant-radius neighborhoods. The distributed
+local lemma gives an assignment avoiding all survival events within the
+stated round bound and with the stated success probability.
+
+Recompute \(x\), the sets and the layers using that assignment. Compute a
+proper \((d+1)\)-coloring by Corollary~\ref{cor:coloring} and run the two
+passes of Lemma~\ref{lem:finish}.
+In the passes every vertex outside the removed layers keeps its reference
+sign and counts as earlier than all groups, even if some survival event occurred.
+On the event that the local lemma succeeds, \(R_T=\varnothing\).
+Then Lemma~\ref{lem:finish} gives a locally optimal cut. The recomputation,
+coloring and passes take \(O(1+\log^* n)\) additional rounds, since the
+parameters depend only on \(d\).
+\end{proof}
+
+\clearpage
+\begin{thebibliography}{5}
+\raggedright
+\bibitem{MU} Y. Maus and J. Uitto. \emph{Efficient CONGEST Algorithms for the
+Lov\'asz Local Lemma}. DISC 2021, LIPIcs 209, 31:1--31:19.
+\href{https://doi.org/10.4230/LIPIcs.DISC.2021.31}{doi:10.4230/LIPIcs.DISC.2021.31}.
+\href{https://arxiv.org/abs/2108.02638}{arXiv:2108.02638}.
+\bibitem{Linial} N. Linial. \emph{Locality in distributed graph algorithms}.
+SIAM J. Comput. 21(1), 193--201, 1992. \href{https://doi.org/10.1137/0221015}{doi:10.1137/0221015}.
+\bibitem{Notes} \emph{Locally Optimal Cuts: Algorithms, Structural Results, and Proofs}.
+Companion manuscript, 14 October 2026.
+See Sections 3 and 5--16 for the regular-tree framework, Section 21.2 for the
+cluster partition, and Section 26 for attribution to the precursor manuscripts.
+\bibitem{Potential} A. Balliu, T. Boudier, F. d'Amore, F. Kuhn, D. Olivetti,
+G. Schmid, and J. Suomela. \emph{Distributed Algorithms for Potential Problems}.
+\href{https://arxiv.org/abs/2507.12038v4}{arXiv:2507.12038v4}, 2026.
+\bibitem{OnlineQuantum} A. Akbari, X. Coiteux-Roy, F. d'Amore, F. Le Gall,
+H. Lievonen, D. Melnyk, A. Modanese, S. Pai, M.-O. Renou, V. Rozho\v{n}, and
+J. Suomela. \emph{Online Locality Meets Distributed Quantum Computing}.
+STOC 2025, pp.\ 1295--1306.
+\href{https://doi.org/10.1145/3717823.3718211}{doi:10.1145/3717823.3718211}.
+Full version \href{https://arxiv.org/abs/2403.01903v4}{arXiv:2403.01903v4}.
+\end{thebibliography}
+\end{document}

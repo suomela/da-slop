@@ -13,3 +13,4 @@ See [README.md](README.md) for explanations and background.
 | [From bounded dependence to det-LOCAL](bounded-dependence-to-det-local/README.md) | Francesco D'Amore, Timothé Picavet | Partly H | Francesco D'Amore, Timothé Picavet |
 | [Planar dominating set approximation](planar-mds/README.md) | Jukka Suomela | F | — |
 | [Sinkless orientation in dynamic-LOCAL](sinkless-orientation-dynamic-local/README.md) | Jukka Suomela | H | Filippo Casagrande, Tim Göttlicher |
+| [Randomized Locally Optimal Cut](randomized-locally-optimal-cut/README.md) | Alkida Balliu, Dennis Olivetti, Francesco D'Amore, Henrik Lievonen, and Timothé Picavet | Partly H | Alkida Balliu, Dennis Olivetti, Francesco D'Amore, Henrik Lievonen, and Timothé Picavet |

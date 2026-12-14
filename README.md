@@ -54,6 +54,9 @@ The primary authors are various LLMs and AI agents, but the following human bein
 - Gustav Schmid
 - Francesco D'Amore
 - Timothé Picavet
+- Alkida Balliu
+- Dennis Olivetti
+- Henrik Lievonen
 
 ## Contact
 
