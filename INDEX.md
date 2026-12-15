@@ -14,3 +14,4 @@ See [README.md](README.md) for explanations and background.
 | [Planar dominating set approximation](planar-mds/README.md) | Jukka Suomela | F | — |
 | [Sinkless orientation in dynamic-LOCAL](sinkless-orientation-dynamic-local/README.md) | Jukka Suomela | H | Filippo Casagrande, Tim Göttlicher |
 | [Randomized Locally Optimal Cut](randomized-locally-optimal-cut/README.md) | Alkida Balliu, Dennis Olivetti, Francesco D'Amore, Henrik Lievonen, and Timothé Picavet | Partly H | Alkida Balliu, Dennis Olivetti, Francesco D'Amore, Henrik Lievonen, and Timothé Picavet |
+| [Logarithmic deterministic VOLUME](logarithmic-volume/README.md) | Jukka Suomela | F | — |
