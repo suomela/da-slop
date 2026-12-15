@@ -1,0 +1,533 @@
+% Build with latexmk -pdf writeup.tex
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=24mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,newtxtext,newtxmath,microtype}
+\usepackage{enumitem,tikz,titlesec}
+\usetikzlibrary{arrows.meta}
+\definecolor{ink}{HTML}{19374E}
+\definecolor{teal}{HTML}{006862}
+\definecolor{rust}{HTML}{AF4326}
+\usepackage[colorlinks=true,urlcolor=teal,linkcolor=teal,citecolor=teal,
+  pdftitle={An LCL with logarithmic deterministic volume},
+  pdfauthor={AI-generated write-up}]{hyperref}
+\titleformat{\section}{\large\sffamily\bfseries\color{ink}}{\thesection}{.65em}{}
+\titlespacing*{\section}{0pt}{11pt}{4pt}
+\newcommand{\lead}[1]{\par\textbf{#1.}\enspace\ignorespaces}
+\newcommand{\id}{\operatorname{ID}}
+\newcommand{\blank}{\bot}
+\newcommand{\err}{\mathsf{error}}
+\newcommand{\bits}{\{0,1\}}
+\newcommand{\trits}{\{0,1,2\}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt plus 1pt minus 1pt}
+\setlist{leftmargin=1.6em,topsep=2pt,itemsep=2pt,parsep=0pt}
+\raggedbottom
+
+\begin{document}
+{\sffamily\bfseries\color{ink}\fontsize{21}{25}\selectfont
+An LCL with logarithmic deterministic volume\par}
+{\sffamily\small AI-generated write-up\hfill 15 December 2026\par}
+\smallskip
+
+\lead{Theorem} There is a fixed locally checkable labeling problem (LCL) with
+no input labels on all finite simple undirected graphs of maximum degree at
+most three whose deterministic \textsf{VOLUME} complexity is
+\(\boldsymbol{\Theta(\log n)}\). The algorithm knows \(n\) and has unique
+IDs from a polynomial range.
+
+This answers \href{https://arxiv.org/pdf/1907.08160\#page=36}{Question 7.1}
+of Rosenbaum and Suomela~\cite{RS} affirmatively. They asked whether
+deterministic volume can be both \(\omega(\log^* n)\) and \(o(n)\).
+
+\lead{Model} At a start vertex the algorithm knows its ID and degree.
+It can query any port of any visited vertex to learn the neighbor's ID and
+degree. Port orderings are arbitrary. Volume counts distinct visited vertices,
+including the start. The same deterministic algorithm runs afresh at every
+start, and its answers must form a single legal labeling. We take the worst
+case over starts and instances of order at most \(n\), with the actual order
+known in each run~\cite[Sections 2.1--2.2]{RS}. At order \(n\) we use IDs in
+\(\{0,\ldots,n^a-1\}\) for any fixed integer \(a\ge 1\). The lower bound
+already holds at each sufficiently large order with \(a=1\).
+
+\section{Comparing two paths}
+
+Imagine a network with one incident edge of each type \(w\in\trits^h\) at
+every vertex. Replace each vertex by a perfect ordered ternary tree of height
+\(h\). An edge of type \(w\) pairs the leaves at address \(w\) in its two
+trees. Each internal vertex chooses one child. Following choices from the
+root selects a leaf and hence one incident edge of the network.
+
+Each tree vertex has a bit. A selected child records its incoming symbol
+\(0,1\) or \(2\) together with its bit. A pair of leaves compares these
+symbols upwards, one level at a time. While the selections agree, each
+side must keep copying records from successively higher ancestors.
+
+\begin{center}
+\begin{tikzpicture}[x=1.54cm,y=.91cm,font=\small,
+  base/.style={circle,fill=ink,inner sep=0pt,minimum size=4.2mm},
+  cell/.style={rectangle,draw=ink,fill=white,inner sep=0pt,minimum size=4.2mm},
+  probe/.style={-{Stealth[length=1.8mm]},shorten >=2.6mm,shorten <=2.3mm,draw=ink!65},
+  diag/.style={probe,shorten >=3.1mm,shorten <=3mm}]
+\foreach \j in {0,...,3}{
+  \draw[teal,thick] (3,\j)--node[fill=white,font=\footnotesize\sffamily]{pair} (5,\j);
+}
+\foreach \origin/\sign/\vtx in {0/1/v,8/-1/v'}{
+  \begin{scope}[shift={(\origin,0)},xscale=\sign]
+  \foreach \i in {0,...,3}{
+    \node[base] at (\i,0) {};
+    \ifnum\i>0
+      \draw[probe,ink] (\i,0)--(\i-1,0);
+      \foreach \j in {1,...,\i}{
+        \node[cell] at (\i,\j) {};
+        \draw[probe] (\i,\j)--(\i,\j-1);
+        \ifnum\i=\j
+          \draw[diag,rust,very thick] (\i,\j)--(\i-1,\j-1);
+        \else
+          \draw[diag] (\i,\j)--(\i-1,\j-1);
+        \fi
+      }
+    \fi
+  }
+  \node[below=2.3mm] at (0,0) {root};
+  \node[below=2.3mm] at (3,0) {leaf \(\vtx\)};
+  \end{scope}
+}
+\end{tikzpicture}
+\parbox{.94\linewidth}{\small Two paths of length three. Each square copies
+along its diagonal when filled. Agreement at the first three pairs forces
+the top squares to copy the root bits along the highlighted paths.}
+\end{center}
+
+If both trees select their shared edge, the comparison reaches their roots.
+A fast algorithm cannot predict a distant root bit. Avoiding double
+selections gives a sinkless orientation. Direct each selected edge out of
+its chooser and orient the rest arbitrarily. For the upper bound we make
+the choices spell an ID.
+After \(O(\log n)\) matching steps the paths would have the same ancestor
+and hence the same leaf, which is impossible.
+
+\section{The local rules}\label{sec:rules}
+
+Section~\ref{sec:graph} decodes a \emph{site} at each vertex from graph
+structure alone. Each site has a kind (base, cell or digit), an index in \(\trits\), and
+five bits for the leaf flag, payload \(b\), counter bit \(z\), carry \(c\)
+and terminal flag. A base is a leaf or internal according to its flag.
+The moves below are arbitrary total functions on sites, possibly with
+self-loops. Their intended roles are as follows.
+\begin{itemize}
+\item \(P\) leads from a base to its parent, from a cell along its diagonal,
+      and from a digit to the corresponding digit on the parent's tape.
+\item \(C_0,C_1,C_2\) give the children, \(V\) goes down a column, \(H\)
+      gives a proposed mate, and \(F\) advances along a counter tape.
+\end{itemize}
+
+\newpage
+Every site outputs a choice \(s\in\trits\), a mute bit, a status, an activity
+bit, a report \(D\in\{\blank,0,1\}\) and a flag \(E\in\bits\). A status is
+blank \(\blank\), the symbol \(\err\), or a record in
+\(\bits\times\{-,0,1,2\}\). The following are all the constraints.
+
+\lead{Base records} The status of a base \(x\) is \((b(x),\sigma(x))\).
+Write \(y=P(x)\). If \(x\) is unmuted, \(y\) is an internal base and
+\(C_{s(y)}(y)=x\), then \(\sigma(x)=s(y)\). Otherwise \(\sigma(x)=-\).
+
+\lead{Copying} A cell \(x\) passes the \emph{square test} if
+\(V(x),P(V(x)),P(x)\) are all bases or cells and the applicable condition holds.
+\begin{itemize}
+\item If \(V(x)\) is a base then \(P(x)=P(V(x))\).
+\item If \(V(x)\) is a cell then \(P(x)\) is a cell and \(V(P(x))=P(V(x))\).
+\end{itemize}
+A cell may be blank. A nonblank cell must have the status of \(P(x)\) if it
+passes, and \(\err\) if it fails. This applies even to inactive cells.
+
+\lead{Activity} Two distinct sites form a pair if they point to each other
+by \(H\) and are both leaves or both cells. Their activity bits must agree.
+Leaf pairs are active. Both statuses in an active pair must be nonblank.
+Two statuses \emph{agree} if they are records with the same symbol in
+\(\trits\), regardless of payload. A cell pair \(x,x'\) must be active if
+\(V(x),V(x')\) form an active pair with agreeing statuses.
+
+\lead{Counter checks} In a tree we store the depth of each base in binary
+on a tape starting there and continuing by \(F\). We check addition of one
+to the parent's counter one bit at a time. These checks let the algorithm
+interrupt a comparison when counters are inconsistent.
+
+At any site \(x\) with \(P(x)\ne x\), test \(c(x)=1\) if \(x\) is a base.
+If \(x\) is nonterminal, also test
+\[
+ P(F(x))=F(P(x))\ne F(x),\qquad
+ z(x)+2c(F(x))=z(P(x))+c(x).
+\]
+A failed test gives a \emph{fault} at \(x\), which can justify muting.
+When \(P(x)=x\) there is no fault.
+
+\lead{Permission to mute} A report \(D(x)\ne\blank\) is allowed only if
+\(x\) has a fault, if \(x\) is terminal and \(D(x)=b(x)\), or if \(x\)
+is nonterminal and \(D(x)=D(F(x))\). Setting \(E(x)=1\) requires either
+\(D(x)\ne\blank\) or both \(P(x)\ne x\) and \(E(P(x))=1\).
+Muting \(x\) requires \(E(x)=1\).
+
+\section{Writing an ID with child choices}
+
+On a long unmuted path of selected children ending at a leaf, we want a
+delimiter \(2\) followed by the bits of one ID. The counter gives the
+position within this word.
+To keep the cost down we read counters only at sparse marks. Set
+\[
+ B=1+\lfloor\log_2(n^a)\rfloor,\quad p=1+\lfloor\log_{256} B\rfloor,\quad
+ k=8p,\quad q=2^k=256^p,\quad g=2p\,16^p+1 .
+\]
+Then \(B<q\le 256B\), and \(gk=O(q)\) since \(16^p=\sqrt q\).
+Walks follow the given functions even when sites repeat.
+
+\lead{Reports} For each \(x\), inspect \(x,F(x),\ldots,F^k(x)\). Set \(D(x)\)
+to the payload of the first faulty or terminal site, or to \(\blank\) if
+none occurs. Set \(E(x)=1\) exactly when some \(P^i(x)\), \(0\le i\le g\),
+has a nonblank report. Both rules are legal since stepping toward the first
+witness shortens the search. If \(P(x)=x\), the only possible witness for
+\(E(x)\) is \(x\) itself.
+
+Let \(Z(x)=\sum_{j=0}^{k-1}2^j z(F^j(x))\). At a base \(x\) with
+\(P(x)\ne x\) and \(D(x)=\blank\) we have
+\[
+ Z(x)\equiv Z(P(x))+1\pmod q .
+\]
+Indeed, the fault tests ensure \(P(F^j(x))=F^j(P(x))\ne F^j(x)\) by
+induction through \(j=k\). Sum the counter equations with weights \(2^j\).
+The carries cancel except for \(c(x)=1\) and \(2^k c(F^k(x))\).
+
+\newpage
+\lead{Marking the walk} Write \(x_i=P^i(x)\). For each offset \(d=1,\ldots,p\)
+start with the IDs and repeat the Cole--Vishkin step~\cite{CV} \(k+1\)
+times. Simultaneously at each \(i\), compare the value there with that
+at \(i+d\). Replace it by twice the first differing bit index (from zero)
+plus its own bit there. Use index zero for a tie.
+
+Distinct values at offset \(d\) stay distinct. Equal new values would give
+the same index and the same bit there, contradicting the difference.
+One step maps \(w\)-bit values into \([0,2w)\), so the first step leaves
+at most \(k+1\) bits. Each further step removes at least one bit while
+\(w>4\). Pack the \(p\) final four-bit values into a rank below \(16^p\).
+Positions at distance \(1\) through \(p\) with distinct IDs have distinct
+ranks. Each rank needs at most \((k+1)p\) further steps.
+
+Mark \(x_i\) if the rank at \(i+p\) is the strict minimum on \([i,i+2p]\).
+The delay makes this a function of \(x_i\) alone. Marks are more than \(p\)
+steps apart, since closer minima would each have to beat the other.
+If the IDs through \(g+2p\) are distinct, there is a mark in \([0,g]\).
+Start at position \(p+p\,16^p\) and move to a smaller rank within distance
+\(p\) while possible. Fewer than \(16^p\) moves lead to a minimum between
+\(p\) and \(g+p\). No position within distance \(p\) can tie it.
+
+\lead{Choices} If \(i\) is the first marked position in \([0,g]\), set
+\(\phi(x)=(Z(x_i)+i)\bmod q\). Otherwise use phase zero. At phase zero
+choose \(s(x)=2\). At phase \(j>0\) choose bit \(j-1\) of \(\id(x_j)\),
+counting from the low end and extending by zeros.
+
+\lead{Muting} Mute \(x\) exactly when all \(x_i\) for \(0\le i\le g\)
+are bases with \(P(x_i)\ne x_i\), both \(x\) and \(P(x)\) found a mark,
+and \(\phi(x)\not\equiv\phi(P(x))+1\pmod q\).
+This is legal. If \(E(x)=0\), the increment identity at these bases gives
+\(\phi(x)=Z(x)\) and \(\phi(P(x))=Z(P(x))\) by summing to the respective
+marks, ruling out a mismatch.
+
+\lead{Bound on agreement} Put \(L=2q+2g+2p+3\). For two distinct leaves
+\(v,w\), the records at \(P^i(v),P^i(w)\) cannot agree for every \(0\le i<L\).
+Indeed, suppose they do. Each walk consists of \(L\) selected steps read
+backwards. It visits \(L+1\) distinct bases, since a repetition would
+force the deterministic child choices to cycle before reaching a leaf.
+
+On either walk the positions \(0,\ldots,2q\) all find marks by the coverage
+bound. Each step from position \(i+1\) down to \(i\) in this range advances
+the phase by one modulo \(q\), since a mismatch would mute position \(i\).
+Some position \(j\) between \(q\) and \(2q\) thus chooses \(2\). The choice
+appears in the record at \(j-1\), so both paths have phase zero at \(j\).
+The next \(B\) choices toward each leaf spell the ID at \(j\), since at
+phase \(d\) the algorithm looks back \(d\) steps. All these choices occur
+in the compared records as \(B<q\). Equal IDs give the same site, whose
+selected suffix of length \(j\) leads to just one leaf, a contradiction.
+
+\section{Answering one query}
+
+\lead{Status} Give each base its prescribed record and each digit blank
+status. From a cell follow \(P\) through passing cells for at most \(L\)
+steps. At the first base return its record, at the first failed square
+return \(\err\), and if neither occurs within the budget return blank.
+Every passing cell with a nonblank result copies correctly, since its
+successor finds the same target one step sooner.
+
+\lead{Activity} Set the activity bit to zero off pairs. Activate a pair
+\(x,x'\) exactly when all three tests pass.
+\begin{enumerate}
+\item Following \(V\) on both sides gives pairs of cells until the first
+      pair of leaves \(v,w\) at some common distance \(j\le L\), possibly zero.
+\item The base records at \(P^i(v),P^i(w)\) agree for all \(0\le i<j\).
+\item On each side the \(P\)-walk from the queried pair either encounters
+      a failed square before step \(j\) after only passing cells, or takes
+      \(j\) steps through passing cells to the exact base \(P^j(v)\)
+      or \(P^j(w)\), respectively. Reaching a base too early fails this test.
+\end{enumerate}
+These tests are symmetric and activate every leaf pair. Active pairs have
+nonblank statuses and \(j<L\). If their statuses agree, both diagonals
+reached the required bases, whose records give one more agreement.
+Consider any cell pair above them, with \(V(y)=x\) on one side. Until a
+faulty square, the test gives \(V(P^i(y))=P^i(x)\) for \(0\le i\le j\)
+by induction, keeping \(P^i(y)\) a cell. At \(i=j\) the site below is a base,
+so a final passing square gives \(P^{j+1}(y)=P^{j+1}(v)\). A failed square
+also passes the third test. The same holds on the other side, proving the
+required activation at \(j+1\).
+
+\newpage
+\lead{Volume} The vertical and diagonal tests use a constant number of
+walks of length at most \(L=O(q)\), with \(O(1)\) site reads per step.
+We test agreement on two ancestor walks, avoiding a separate diagonal
+from each intermediate pair.
+
+To compute all records along one such walk, extend it by
+\(1+g+2p+(k+1)p+q=O(q)\) steps. This covers the parent choices, the
+marking windows, the mute tests and every ID lookup. Only \(O(1+q/p)\)
+marks lie in the needed windows, even with repetitions. Read the
+\(k\) counter bits at each mark, for \(O(q)\) further visits. The same
+budget covers a single record at a diagonal endpoint and the start's own
+choice and mute bit. We compute \(D,E\) only at the start, using
+\(O((g+1)(k+1))=O(q)\) reads. The mute tests need no ancestor reports.
+All reads follow moves from visited sites.
+
+\section{Reading the sites from the graph}\label{sec:graph}
+
+We give a constant-cost encoding on subcubic graphs. For background on
+LCL encodings see Cruciani et al.~\cite{CDRS}.
+
+Call the tuple of site data a tag. There are \(3\cdot3\cdot2^5=288\) tags.
+Use 23 move names. For each kind \(K\) and index \(i\) there is a reverse
+pair \(\mathsf{up}_{K,i},\mathsf{down}_{K,i}\). There are also \(V,F\)
+and their reverses, and \(H\) is its own reverse. At a site of kind \(K\)
+and index \(i\), \(P\) means \(\mathsf{up}_{K,i}\). The moves \(C_j\) are
+\(\mathsf{down}_{\mathsf{base},j}\).
+
+\lead{Encoding for the lower bound} Suppose each move to a different
+site is reciprocated by its reverse. Fix a common numbering from zero of
+\(m=23+2\cdot288\) slots, one per move and two per tag. Replace each site
+by a ring with consecutive vertices
+\(\ldots,A_i,R_i,J_i,A_{i+1},\ldots\) (indices modulo \(m\)), and give
+each \(J_i\) a pendant leaf. Call the \(A_i\)'s cores and use \(A_0\) as
+the site's representative.
+Join the two \(A\)'s for the actual tag. For each reciprocal link join
+the corresponding move slots' \(A\)'s. At each slot add a path of three
+new vertices, connecting its middle vertex to \(A_i\) exactly when the
+slot is unused. This gives a simple subcubic graph with \(7m\) vertices
+per site. Changing the payload bit changes edges only inside its ring gadget.
+
+\begingroup\centering
+\begin{tikzpicture}[x=1.65cm,y=1cm,font=\small,
+  core/.style={circle,fill=ink,inner sep=2pt},
+  point/.style={circle,fill=ink,inner sep=1.5pt}]
+\draw[ink,thick] (-.65,0)--(5.65,0);
+\foreach \i/\name in {0/i,3/{i+1}}{
+  \node[core,label=above:\(A_{\name}\)] at (\i,0) {};
+  \node[point,label=above:\(R_{\name}\)] at (\i+1,0) {};
+  \node[point,label=above:\(J_{\name}\)] at (\i+2,0) {};
+  \draw[ink] (\i+2,0)--(\i+2,-.53) node[point]{};
+}
+\draw[teal,thick] (0,0)--(0,-.8) node[core,fill=teal,label=right:{\color{teal}paired core}]{};
+\draw[teal,densely dashed] (-.34,-.53)--(0,-.8)--(-.34,-1.07);
+\draw[ink] (3,0)--(3,-.56) node[point]{} -- (2.76,-.88) node[point]{};
+\draw[ink] (3,-.56)--(3.24,-.88) node[point,label=right:{unused slot}]{};
+\end{tikzpicture}\par\endgroup
+
+\lead{Decoding on every graph} Each elementary step takes the unique
+neighbor satisfying the stated condition, staying put if there is no unique
+one. An \emph{advance} takes three steps, seeking in order a degree-two
+vertex, a degree-three vertex with a leaf neighbor, and a degree-three
+vertex. A \emph{crossing} seeks a degree-three vertex without a leaf
+neighbor. From \(A_i\) these operations reach \(A_{i+1}\) and the paired
+core \(A\), respectively, with the crossing staying put at an unused slot.
+
+Start at any vertex \(x\). Read slot \(i\) by advancing \(i\) times and
+testing whether a crossing moves. Decode the unique tag whose first slot
+passes this test, using a fixed default on failure or ambiguity. A move
+at a failing slot returns \(x\). Otherwise cross there and advance by the
+negative of the reverse slot number modulo \(m\). On the encoded graph
+this returns to slot zero of the target ring. Representatives thus
+recover all data and moves exactly.
+
+\lead{The LCL} At \emph{every} vertex run the decoder and impose
+Section~\ref{sec:rules} on the resulting sites, using the vertex outputs.
+One elementary step is determined within radius three, so a read needs
+radius at most \(R=18m+3\). All checks use data at most three moves
+from their center. Take \(r=4R\) and list all rooted output-labeled
+radius-\(r\) balls passing the central test, up to isomorphism. As in Naor
+and Stockmeyer~\cite[Section 2]{NS}, omit edges with both endpoints on
+the outer layer. The radius budget includes the degree tests, so these edges
+are immaterial. This list is finite by the degree bound and finite output
+alphabet. The test sees neither IDs nor port orderings.
+
+The decoded functions exist on every graph. Each read can be implemented
+by exploring a constant-radius ball through ports, identifying revisits
+by ID. The algorithm therefore gives a legal labeling with \(O(q)=O(\log n)\)
+volume, including on graphs with no intact rings. Conversely, on an encoding
+every valid labeling restricts to a valid solution at the representatives,
+since their moves stay among representatives.
+
+\newpage
+\section{Forcing a long comparison}
+
+Give a radius-\(t\) rule the complete ordered neighbor lists, including
+IDs, of all vertices at distance at most \(t\). This suffices to simulate
+any exploration of volume at most \(t\), by connectedness. We first prove
+that a correct deterministic rule at order \(n\), even one tailored to
+that order with IDs in \(\{0,\ldots,n-1\}\), must satisfy
+\(\log n=O((t+1)^2)\).
+
+\lead{Blocks} Set \(h=t+2\) and \(d=3^h\). Use one block per vertex of
+a network with edges of types \(w\in\trits^h\), at most one per type at
+each vertex. All payloads start at zero. Each block contains the following
+sites.
+\begin{itemize}
+\item The bases form a perfect ordered ternary tree of height \(h\) with
+      the natural parent and child moves. The root is its own parent.
+\item At each base \(v\) of depth \(e\) put \(e\) cells
+      \(X_1(v),\ldots,X_e(v)\), writing \(X_0(v)=v\). Set
+      \(V(X_j(v))=X_{j-1}(v)\) and
+      \(P(X_j(v))=X_{j-1}(P(v))\) for \(j>0\). Every square passes.
+      An edge of type \(w\) pairs by \(H\) the two columns at address
+      \(w\), level by level from \(0\) to \(h\).
+\item At each \(v\) start an \(F\)-tape with \(v\) at position zero and
+      \(h\) digits following it. Only position \(h\) is terminal. At each
+      digit \(P\) points to the same position of the parent's tape.
+      Write \(e\) in binary, low bit first, with carries for adding one to
+      the parent's depth. Root digits point to themselves by \(P\).
+      Thus all tapes are fault-free.
+\end{itemize}
+For every site associated with \(v\) use the child index of \(v\), or zero
+at the root. Install reverse moves and leave unused moves fixed. The
+three kinds separate the reverse slots for bases, cells and digits, and
+the indices distinguish the three branches. Thus Section~\ref{sec:graph}
+encodes each block using \(S=O(h3^h)\) vertices. Use fixed IDs for the
+positions in each block and order ports by their roles in the construction.
+
+\lead{Two distant bits} Give every physical vertex the cell height and
+tape position of its site, taking missing coordinates to be zero. Every
+edge changes each coordinate by at most one. A base reporting a bit in
+\(D\) would have to report its terminal payload by the successive report
+constraints. Flipping that payload changes only edges at tape position
+\(h>t\), preserving its view. This is impossible. Thus \(D\) is blank
+at all bases. Starting at the root and descending, \(E=0\) at every base,
+so no base is muted.
+
+Each block votes for the type reached by following its \(h\) choices from
+the root. If adjacent blocks both vote for their shared edge, their paired
+leaves have the same selected symbols at all \(h\) steps. A nonblank cell
+at height \(j\) copies the \(j\)-th ancestor's record by following the
+passing diagonals. Induction from the active leaf pair therefore forces
+activity through height \(h\). Each top cell copies its root's payload.
+Flip one root payload. The top cell's view is unchanged since the altered
+edges have height zero. Its nonblank status still requires the copy, even
+if the choices or activity change. This contradiction forbids a double vote.
+
+\lead{Names for the blocks} We adapt the ID graph argument of Brandt,
+Grunau and Rozho\v{n}~\cite[Section 5]{BGR}. Take a prime
+\(d<\ell\le 2d\) by Bertrand's postulate. Identify the types with distinct
+elements of \(\mathbb F_\ell\). Put \(u=t+1\) and \(T=2u+2\).
+Names are \(2\times2\) matrices \(X\) over
+\(\mathbb F_\ell[z]/(z^{T+1})\) with constant term \(I\).
+Type \(i\) permits moving from \(X\) to
+\[
+ (I+azN_i)X,\qquad
+ N_i=\begin{pmatrix}i\\1\end{pmatrix}\begin{pmatrix}1&-i\end{pmatrix},
+ \qquad a\in\mathbb F_\ell\setminus\{0\}.
+\]
+Since \(N_i^2=0\), parameters add for steps of one type. They give disjoint
+cliques of size \(\ell\) for that type, as the linear coefficient distinguishes
+the parameters. No walk of length \(1\le j\le T\) with consecutive types
+different returns to its start. The degree-\(j\) coefficient of the product
+of the multipliers is nonzero, since consecutive rank-one factors contribute
+nonzero differences of types. Every \(X\) is invertible by the finite
+geometric series, so a return would require the product to be \(I\).
+
+\lead{Realizing views} Consider the infinite \(d\)-regular tree with one
+incident edge of each type per vertex. Name its vertices so every edge
+uses a permitted move of its type. Every consistent naming of a finite
+subtree extends, as every type offers a neighbor. There are \(\ell^{4T}\)
+names. If \(n\ge S\ell^{4T}\), reserve disjoint sets of \(S\) IDs for them,
+one ID per block position.
+
+\newpage
+A block's vote is determined by the names within tree radius \(u=t+1\).
+Indeed a physical step crosses at most one block boundary, and the extra
+layer supplies the neighbor lists at distance \(t\). For any edge, keep
+the union of the radius-\(u\) balls at its ends. The diameter is \(2u+1\le T\)
+and consecutive path edges have different types, so all names there are
+distinct. Expand the retained tree into blocks, omit
+exterior links and fill to order \(n\) with isolated vertices using the
+remaining IDs. This gives both central computations simultaneously in a
+legal finite instance, including the possibility of the bit flips above.
+Thus the rule yields votes without double selections on every named tree.
+
+\lead{Eliminating a round} Suppose such votes use radius \(s>0\). For
+neighbors \(x,y\), fix the naming on \(B_{s-1}(x)\cup B_{s-1}(y)\).
+Say \(x\) may choose \(xy\) if some extension to \(B_s(x)\) gives that
+vote. At most one end can have permission, since the missing parts lie on
+opposite sides of the edge and the extensions could be combined.
+
+Given only \(B_{s-1}(x)\), some edge at \(x\) has permission for every
+completion of the corresponding union. Otherwise each neighbor could
+forbid its own edge by filling the distance-\(s\) layer in its branch.
+Combining these disjoint choices leaves \(x\) no vote. Choosing the first
+always-permitted type therefore works at radius \(s-1\). Iteration gives
+a vote depending only on the name. For each type at most one name per
+clique can vote for it, since each permitted edge extends to a tree.
+All \(d\) types together cover at most a fraction \(d/\ell<1\) of the
+names. This contradiction proves \(n<S\ell^{4T}=2^{O((t+1)^2)}\).
+
+\section{The logarithmic lower bound}
+
+We give the size reduction of Chang, Kopelowitz and Pettie~\cite[Section 5]{CKP}
+in the form needed here. Suppose a radius-\(t\) rule works at a single
+sufficiently large order \(m\) with \(t\le c\log m\). Put \(s=t+r+1\).
+For small enough absolute \(c>0\), every radius-\(2s\) ball has at most
+\(m\) vertices by the degree bound. Fix \(m\) and the rule.
+
+On an \(N\)-vertex graph give vertices at distance \(1\) through \(2s\)
+different replacement IDs from a set of size \(m\). To do so, join such
+pairs in an auxiliary graph of degree at most \(D=m-1\). Starting with
+distinct IDs in \(\{0,\ldots,N-1\}\), at each vertex collect the set of
+first differing bit positions against its neighbors, paired with its own bits there.
+Adjacent sets differ at their shared comparison position. With \(K\)
+possible names this leaves at most \((1+2\lceil\log_2 K\rceil)^D\) names.
+After two steps there are \((1+\log\log N)^{O_m(1)}\) classes. Process
+them in order, assigning the least of the \(m\) IDs unused by earlier neighbors.
+Each step costs radius \(2s\), hence the total radius is \(o(\sqrt{\log N})\).
+
+Run the fixed rule with the new IDs and public order \(m\). Around any
+verifier center keep the induced radius-\(s\) ball. Its IDs are distinct.
+Pad with isolated vertices to order \(m\), retaining every ordered list
+strictly inside the ball. All computations checked at the center see the
+same lists since \(r+t<s\), so the check passes. This gives a rule of
+radius \(o(\sqrt{\log N})\) for arbitrarily large \(N\), contradicting the
+preceding bound. Consequently every sufficiently large order requires
+\(\Omega(\log n)\) volume, completing the proof. \(\square\)
+
+\begin{thebibliography}{CDRS}
+\small\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+\bibitem[BGR]{BGR} S. Brandt, C. Grunau and V. Rozho\v{n}.
+\href{https://arxiv.org/abs/2103.16251}{The randomized local computation
+complexity of the Lov\'asz local lemma}. 2021.
+\bibitem[CKP]{CKP} Y.-J. Chang, T. Kopelowitz and S. Pettie.
+\href{https://arxiv.org/abs/1602.08166}{An exponential separation between
+randomized and deterministic complexity in the LOCAL model}. 2016.
+\bibitem[CV]{CV} R. Cole and U. Vishkin.
+\href{https://doi.org/10.1016/S0019-9958(86)80023-7}{Deterministic coin
+tossing with applications to optimal parallel list ranking}. 1986.
+\bibitem[CDRS]{CDRS} A. Cruciani, A. Das, A. Raevskaya and J. Suomela.
+\href{https://arxiv.org/abs/2602.18188}{It does not matter how you define
+locally checkable labelings}. 2026.
+\bibitem[NS]{NS} M. Naor and L. Stockmeyer.
+\href{https://www.wisdom.weizmann.ac.il/~naor/PAPERS/lcl.pdf}{What can be
+computed locally?} 1995.
+\bibitem[RS]{RS} W. Rosenbaum and J. Suomela.
+\href{https://arxiv.org/abs/1907.08160}{Seeing far vs.\ seeing wide:
+Volume complexity of local graph problems}. 2020.
+\end{thebibliography}
+\end{document}
