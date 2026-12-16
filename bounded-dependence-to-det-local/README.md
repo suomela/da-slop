@@ -1,43 +1,53 @@
 # From bounded dependence to det-LOCAL
+When can we turn a bounded-dependent distribution or a quantum LOCAL algorithm for an LCL into a fast deterministic LOCAL algorithm? We study how the simulation overhead differs between these two models.
 
-## Context
+On bounded-degree graphs, the first polynomial overhead appears in **Assouad–Nagata (AN) dimension two** for bounded dependence versus quantum LOCAL and in **dimension three** for quantum versus classical LOCAL (deterministic and randomized).
 
-We compare bounded dependence, quantum LOCAL, and classical LOCAL for locally checkable labeling (LCL) problems. The main question: when can a bounded dependence distribution over LCL solutions be turned into a fast deterministic LOCAL algorithm?
+## Worst overhead by dimension
 
-Graph family: bounded-degree graphs. 
+Each row gives the worst overhead across classes of AN dimension at most $d$ when the model on the left takes at most polylogarithmic time.
 
-## New results
+| $d$ | Bounded dependence → quantum | Quantum → classical | Bounded dependence → classical |
+| --- | --- | --- | --- |
+| 0 | Constant | Constant | Constant |
+| 1 | Polylogarithmic | Polylogarithmic | Polylogarithmic |
+| 2 | $\widetilde{\Theta}(\sqrt{n})$ | Polylogarithmic | $\widetilde{\Theta}(\sqrt{n})$ |
+| 3 and above | $\widetilde{\Theta}(\sqrt{n})$ | $\widetilde{\Theta}(n^{1/3})$ | $\widetilde{\Theta}(\sqrt{n})$ |
 
-**Previous work.** In a [SODA 2026 paper](https://arxiv.org/abs/2504.05191v2) there is a statement proving that, for LCLs, bounded-dependence complexity $T$ implies det-LOCAL complexity $O(\sqrt{nT}\ \mathrm{polylog}\ n)$. Since bounded-dep is stronger than quantum-LOCAL, the same reduction holds for quantum-LOCAL as well.
+Polynomial overheads are tight up to logarithmic factors. Classical means deterministic or private-coin randomized LOCAL.
 
-We point out that the Assouad--Nagata dimension (abbreviated as AN-dimension) of the class gives very good insight on whether or not this can be improved.
+- **2D grids.** For each fixed $\varepsilon>0$, there exists an LCL with bounded-dependence locality $O_\varepsilon(\log^{1+\varepsilon} n)$ on all graphs of maximum degree four, and requires $\Theta(\sqrt{n})$ rounds in quantum and classical LOCAL. 2D grids already give the lower bound.
+- **3D grids.** On graphs of maximum degree three, some parity LCL takes one quantum round whereas classical LOCAL algorithms need $\Omega(n^{1/3})$ rounds, even with shared randomness. 3D grids (slightly modified to have degree 3) already give the lower bound.
 
-**Reductions.**
+Both LCLs have inputs and allow every input labeling. For non-signaling and deterministic online-LOCAL, the upper bounds have zero error.
 
-- For graph classes of AN-dimension 1 (e.g., tree-like), bounded-dep complexity $T$ implies det-LOCAL complexity $T\cdot\mathrm{polylog}\ n$ (where the exponent of the polylog depends on the specific graph class).
-- As a minor result, we get that for graphs of treewidth less than $\mathrm{tw}$, bounded-dep complexity $T$ implies det-LOCAL complexity $T\cdot\mathrm{tw}\cdot\mathrm{polylog}\ n$ (where the exponent of the polylog is an absolute constant).
+## Exact characterizations for classes defined with logic formulas
 
-**Separations.** However, this does not extend to higher AN-dimensions.
+Each entry gives a necessary and sufficient condition for simulating **every** LCL of locality $T$ in that model in $(T+1)\mathrm{polylog} n$ deterministic rounds.
 
-- There is a promise-free LCL with bounded-dep complexity $O(\log^4 n)$ and quantum-LOCAL complexity $\Theta(\sqrt n)$ (the lower bound graph can be found in a graph class that has AN-dimension 2, i.e., grid-like).
-- The same separation holds between bounded-dep and det-LOCAL, as quantum-LOCAL is stronger.
-- Note that this is the first separation between bounded-dep and quantum-LOCAL, for LCLs!
-- Note that this separation holds between LOCAL and all stronger models (non-signaling, online-LOCAL). Hence, the SODA 2026 reduction is essentially tight.
+| Defining logic | Closed under | Bounded dependence | Quantum LOCAL |
+| --- | --- | --- | --- |
+| FO | Subgraphs | Bounded pathwidth | Bounded pathwidth |
+| FO | Induced subgraphs | Bounded pathwidth | Bounded pathwidth |
+| $\mathrm{MSO}_2$ | Subgraphs | Bounded treewidth | Excludes a fixed minor |
+| $\mathrm{MSO}_2$ | Induced subgraphs | Bounded treewidth | Excludes a fixed induced minor |
 
-**Other result.** In the meanwhile, we also found a separation between quantum-LOCAL and classical LOCAL. There is a promise-free LCL that has quantum-LOCAL complexity 2 and classical LOCAL (det or randomized) complexity $\Omega(n^{1/3})$.
-Note that this separation holds also for all stronger models: bounded-dep, non-signaling, online-LOCAL.
+For example, planar graphs of maximum degree four exclude $K_5$ as a minor but have unbounded treewidth.
+Thus, they admit the quantum simulation while the bounded-dependence simulation fails.
 
+## Deterministic reductions and prior work
 
-## Prior work and comparison
+- [Balliu et al., Corollary 4.13](https://arxiv.org/pdf/2504.05191v2#page=27) proved the general $\widetilde{O}(\sqrt{nT})$ bound from bounded dependence $T$.
+- For quantum LOCAL, we prove a $\widetilde{O}(n^{1/3}(T+1)^{2/3})$ bound for $0\le T\le n$.
+- The overhead is polylogarithmic for bounded dependence up to AN dimension one and for quantum LOCAL up to AN dimension two.
+- For graphs of treewidth at most $w$, bounded dependence gives $(w+1)(T+1)\mathrm{polylog} n$ rounds with an absolute exponent and no supplied decomposition.
 
-[Balliu et al.](https://arxiv.org/abs/2504.05191v2) give a general deterministic simulation in $\widetilde O(\sqrt{nT})$ rounds, with success strictly greater than $1-1/n$. The write-up proves this bound again, also at success exactly $1-1/n$. The dimension-one and treewidth results replace the $\sqrt n$ factor by a polylogarithmic factor. Balliu et al. also show that quantum LOCAL can be faster than randomized LOCAL. Our new lower bound makes this gap polynomial, and allows shared randomness.
-
-[d'Amore and Lievonen](https://arxiv.org/abs/2608.16854v1) obtain an $O(\log n)$ deterministic bound on trees from subpolynomial bounded dependence. Our translation applies beyond trees, and improves the dependency in $T$, but at the cost of an extra $\mathrm{polylog}\ n$ factor.
+On trees, [d’Amore and Lievonen](https://arxiv.org/abs/2608.16854v1) already obtain $O(\log n)$ deterministic rounds for subpolynomial $T$. The dimension-one reduction applies to arbitrary $T$ and to classes beyond trees.
 
 ## Documents
 
-- [AI-generated write-up](writeup.pdf)
-- [LaTeX source](writeup.tex)
+- [AI-generated write-up and proofs](writeup.pdf)
+- [Standalone LaTeX source](writeup.tex)
 
 ## Discovered by
 
@@ -45,12 +55,13 @@ ChatGPT Astra 6 and 6.3.
 
 ## Communicated by
 
-Francesco D'Amore and Timothé Picavet.
+Francesco D'Amore, Timothé Picavet, Marc-Olivier Renou, and Amanda Wei.
 
 ## Confidence
 
-Partly **H**. We read, verified and understood the proof of the reduction.
+Partly **H**. We verified the original two-color reduction.
 
 ## Assigned to
 
-Francesco D'Amore and Timothé Picavet. We are in the process of writing it up properly.
+Francesco D'Amore, Timothé Picavet, Marc-Olivier Renou, and Amanda Wei.
+We are in the process of writing it up properly.

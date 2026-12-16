@@ -57,6 +57,8 @@ The primary authors are various LLMs and AI agents, but the following human bein
 - Alkida Balliu
 - Dennis Olivetti
 - Henrik Lievonen
+- Marc-Olivier Renou
+- Amanda Wei
 
 ## Contact
 
